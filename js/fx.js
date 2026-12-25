@@ -1,11 +1,14 @@
 // Turns the engine's events into things you can see: every card has its own moment on the board.
 import { World, THREE, V, make, setMat, ease } from './world.js';
 import { CARDS, HEROES, EVENTS } from './data.js';
-import { sfx } from './audio.js';
+import { near } from './engine.js'; import { sfx } from './audio.js';
 const TAU = Math.PI * 2, R = (a = 1, b = 0) => b + Math.random() * (a - b), wait = (w, s) => w.tween(s, () => {});
 const DEFMODEL = { inferno: 'inferno', frostbell: 'frostbell', wall: 'wall', bramble: 'bramble', guard: 'guard', gargoyle: 'gargoyle', golem: 'golem', mirror: 'mirror', scarecrow: 'scarecrow', oath: 'wall' };
 const DEFSIZE = { wall: .6, bramble: .62, golem: .62, inferno: .72, frostbell: .66, mirror: .66, oath: .6 };
 const COL = { fire: ['#ff8a1e', '#ffe14d', '#ff4a2a'], ice: ['#7df3ff', '#ffffff', '#3f9fe0'], green: ['#8dff6a', '#4bb04c', '#d9ff9a'], violet: ['#b06bff', '#7a3fe0', '#e4c8ff'], gold: ['#ffe14d', '#fff6d8', '#f4b936'], dust: ['#b9a8d8', '#8d7cb8', '#e0d4f5'], red: ['#ff3d5a', '#8d2340', '#ff9aa8'], dark: ['#221540', '#3d2391', '#6a3fd1'], hay: ['#e9c65a', '#c08a3a', '#fff0b0'] };
+
+// storms: the colour on the ground, the scar they leave, and what falls out of the cloud
+const STORM = { longwinter: { c: '#7df3ff', scar: '#cfe6ff', k: .85, fall: COL.ice, v: [.7, -1.6] }, skycrack: { c: '#ffe14d', scar: '#0b0712', k: .95, fall: ['#8f86d8', '#6a62b0'], v: [.1, -7] }, wildfire: { c: '#ff6a1e', scar: '#160805', k: .95, fall: COL.fire, v: [.5, -2.4] }, quake: { c: '#e8a04a', scar: '#2c1d16', k: .85, fall: COL.dust, v: [.6, 1.4] }, starflood: { c: '#4aa8ff', scar: '#0e3c78', k: .8, fall: ['#7ac0ff', '#ffffff', '#3f7fe0'], v: [.1, -7] }, moonfall: { c: '#d05aff', scar: '#241536', k: .95, fall: COL.violet, v: [.5, 1.2] }, meteor: { scar: '#170a08', k: .95 } };
 
 class Pool {
   constructor(scene, geo, mat, n) { this.m = new THREE.InstancedMesh(geo, mat, n); this.m.frustumCulled = false; this.n = n; this.p = []; this.o = new THREE.Object3D(); this.c = new THREE.Color(); this.m.count = 0; this.m.setColorAt(0, this.c); scene.add(this.m); }
@@ -15,7 +18,7 @@ class Pool {
 
 export class Stage {
   constructor(world, ui) {
-    this.w = world; this.ui = ui; this.units = new Map(); this.view = null; world.stage = this;
+    this.w = world; this.ui = ui; this.units = new Map(); this.storms = new Map(); this.broken = new Set(); this.view = null; world.stage = this;
     this.sp = new Pool(world.scene, new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), 520); this.pf = new Pool(world.scene, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshPhongMaterial({ emissive: '#1a1040', emissiveIntensity: .6 }), 260);
     this.bubGeo = new THREE.SphereGeometry(1, 32, 20); this.bubMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, c: { value: new THREE.Color('#7df3ff') } }, vertexShader: 'varying vec3 n,v; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); v=normalize(-p.xyz); gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 n,v; uniform vec3 c; void main(){ float f=1.-abs(dot(n,v)); float a=f>.82?.95:f>.62?.5:f>.42?.2:.07; gl_FragColor=vec4(c*(1.+a*.4),a); }' });
     this.ringGeo = new THREE.TorusGeometry(1, .06, 6, 48).rotateX(Math.PI / 2);
@@ -23,6 +26,7 @@ export class Stage {
   }
   frame(dt, t) {
     this.sp.step(dt); this.pf.step(dt); const W = this.w; if (W.seats) W.spots.forEach((s, i) => { if (s.fire && Math.random() < dt * 14) { const o = W.pos(i, .2); o.x += R(.6, -.6); o.z += R(.6, -.6); this.sp.add(o, V(R(.2, -.2), R(1.8, .8), 0), pick(s.fire === 'spores' ? COL.green : COL.fire), R(.12, .05), R(.8, .4)); } });
+    for (const x of this.storms.values()) { const S = STORM[x.s.id], p = x.g.position; x.t += dt; p.y = x.y + Math.sin(x.t * 1.1) * .12; x.g.rotation.y = Math.sin(x.t * .3) * .5; if (x.mat) { x.f = Math.max(0, x.f - dt * 4); if (Math.random() < dt * .8) x.f = 1; x.mat.emissiveIntensity = .03 + x.f * x.f * .35; } if (Math.random() < dt * 22) { const up = S.v[1] > 0, o = V(p.x + R(1.1, -1.1), up ? x.gy + .1 : p.y - .3, p.z + R(.9, -.9)); this.sp.add(o, V(R(S.v[0], -S.v[0]), S.v[1] * R(1.2, .8), R(S.v[0], -S.v[0])), pick(S.fall), R(.085, .035), Math.min(1.6, Math.abs((p.y - x.gy) / S.v[1])), 0, 0); } }
     for (const a of this.units.values()) if (a.fly && !a.busy) a.g.position.y = a.y + .3 + Math.sin(t * 1.6 + a.seed) * .1;
     if (this.w.seats && Math.random() < dt * 5) this.sp.add(V(R(13, -13), R(3, -1), R(11, -11)), V(R(.2, -.2), R(.4, .1), 0), pick(['#ffe9a0', '#b06bff', '#7df3ff']), R(.05, .025), R(5, 2.5), 0, .1);
   }
@@ -36,8 +40,21 @@ export class Stage {
   sync(v) {
     this.view = v; const w = this.w, seen = new Set(); v.tiles.forEach((t, i) => { const s = w.spots[i]; if (w.owner[i] !== t.o) w.setOwner(i, t.o); s.fire = t.burn ? (t.burn.n === 2 && this.spored?.has(i) ? 'spores' : 'fire') : null; const want = new Set(t.defs.map(d => d.u)); for (const u of [...s.defs.keys()]) if (!want.has(u)) this.undef(i, u); t.defs.forEach(d => { if (!s.defs.has(d.u)) this.addDef(i, d); }); this.arrange(i);
       if (t.unit) { seen.add(t.unit.u); const a = this.units.get(t.unit.u) || this.army(t.unit, i, t.o); a.i = i; a.busy = false; this.rest(a); } });
+    const on = new Set((v.storms || []).map(s => s.u)); for (const u of [...this.storms.keys()]) if (!on.has(u)) this.unstorm(u); (v.storms || []).forEach(s => this.storms.has(s.u) || this.addStorm(s)); this.omens(); this.scars();
     for (const u of [...this.units.keys()]) if (!seen.has(u)) this.drop(u); v.players.forEach((p, i) => { w.seats[i].avatar.visible = p.alive; }); w.setWalls(v); w.fever(v.players[v.me].fever / 12); this.ui.badges(v);
   }
+  /** A storm waits over its spot, so nobody can miss it. */
+  addStorm(s) {
+    const o = this.w.pos(s.i), moon = s.id === 'moonfall', g = new THREE.Group(); let mat = null; if (moon) { const m = make('moonface', .62); g.add(m); } else { const S = STORM[s.id]; mat = new THREE.MeshPhongMaterial({ color: '#1c1930', specular: '#3a3660', emissive: S.c, emissiveIntensity: .03, flatShading: true, shininess: 4 }); const m = new THREE.InstancedMesh(this.pf.m.geometry, mat, 11), q = new THREE.Object3D(); for (let k = 0; k < 11; k++) { const a = k / 10 * TAU, r = k === 10 ? 0 : .5 + (k % 3) * .22; q.position.set(Math.cos(a) * r * 1.25, k === 10 ? .22 : (k % 2) * .16, Math.sin(a) * r * .8); q.scale.set(.52 - (k % 3) * .08, .36 - (k % 4) * .03, .46); if (k === 10) q.scale.setScalar(.6); q.updateMatrix(); m.setMatrixAt(k, q.matrix); } m.castShadow = true; m.frustumCulled = false; g.add(m); }
+    const x = { s, g, mat, t: R(6), f: 0, gy: o.y, y: o.y + (moon ? 4.2 : 3.3) }; g.position.set(o.x, x.y, o.z); this.w.scene.add(g); this.storms.set(s.u, x); return x;
+  }
+  unstorm(u) { const x = this.storms.get(u); if (!x) return; this.w.scene.remove(x.g); x.mat?.dispose(); this.storms.delete(u); }
+  omens() { if (!this.w.seats) return; const l = []; for (const { s } of this.storms.values()) { const c = STORM[s.id].c, dim = '#' + new THREE.Color(c).multiplyScalar(.28).getHexString(); if (CARDS[s.id].storm.wide) for (const i of near(this.view, s.i)) l.push([i, dim]); l.push([s.i, c]); } this.w.omens = l.sort((a, b) => a[1].length - b[1].length); this.w.mark(this.w.marks || []); }
+  /** Paint and break the ground. Nothing here ever heals: it stays until the game ends. */
+  scars(sec = 0) { const v = this.view, L = []; for (const t of v.tiles) { if (!t.scars) continue; for (const k of t.scars) { const key = t.i + k; if (this.broken.has(key)) continue; this.broken.add(key); this.w.wreck(t.i, k, sec).then(() => this.settle()); } const k = t.scars[t.scars.length - 1], S = STORM[k.replace('~', '')]; L.push([t.i, S.scar, t.dead ? 1 : S.k * (k[0] === '~' ? .55 : 1)]); } for (const t of v.tiles) if (t.dead) this.w.kill(t.i, sec); this.w.scar(L); }
+  settle() { for (const a of this.units.values()) if (!a.busy) this.rest(a); }
+  async $scar(e) { (this.T(e.i).scars ||= []).push(e.k); this.scars(.5); }
+  async $dead(e) { const t = this.T(e.i); t.dead = 1; t.land = null; sfx('rumble'); this.scars(.7); this.puffs(this.w.pos(e.i, .2), COL.dark, 14, { v: 2.4, s: .34, up: 2 }); this.num(this.w.pos(e.i, 1.4), 'Dead land', 'red'); this.ui.spaces(); await wait(this.w, .7); }
   addDef(i, d) { const s = this.w.spots[i]; let m; if (d.id === 'ward') { m = new THREE.Mesh(this.bubGeo, this.bubMat); m.base = 1.12; m.scale.setScalar(m.base); m.bubble = true; } else { m = make(DEFMODEL[d.id] || 'wall', (DEFSIZE[d.id] || .68) * .68); this.w.live.add(m); } m.d = d; s.g.add(m); s.defs.set(d.u, m); return m; }
   arrange(i) { let n = 0; for (const m of this.w.spots[i].defs.values()) { if (m.bubble) { m.position.set(0, .35, 0); continue; } const [x, z, a] = this.w.defSlot(n++); m.position.set(x, 0, z); m.rotation.y = Math.PI / 2 - a; } }
   undef(i, u) { const s = this.w.spots[i], m = s.defs.get(u); if (!m) return; s.g.remove(m); this.w.live.delete(m); s.defs.delete(u); }
@@ -139,6 +156,25 @@ export class Stage {
       default: await this.shot(me, t, COL.violet, .5);
     }
   }
+  zap(x, h = 10, w = .09, col = '#fff3a0', spread = .7) { const pts = []; for (let i = 0; i <= 9; i++) pts.push(V(x.x + (i && i < 9 ? R(spread, -spread) : 0), x.y + (9 - i) / 9 * h, x.z + (i && i < 9 ? R(spread, -spread) : 0))); const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), 36, w, 5), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col })); this.w.scene.add(m); return () => { this.w.scene.remove(m); g.dispose(); m.material.dispose(); }; }
+  async $storm(e) {
+    const s = e.s, S = STORM[s.id], me = this.w.seats[s.by].avatar.getWorldPosition(V()).over(1.2); this.view.storms.push(s); this.w.peek([s.i]); sfx('ult'); await this.shot(me, this.w.pos(s.i, 3.2), [S.c, '#ffffff'], .6); const x = this.addStorm(s); sfx(s.id === 'longwinter' ? 'wind' : s.id === 'quake' ? 'rumble' : 'thunder'); this.w.flash(this.w.pos(s.i, 3), S.c, 90, .6); this.omens(); this.puffs(this.w.pos(s.i, 3.2), COL.dark, 12, { v: 3, s: .34 }); this.ui.storms(); this.w.tween(.5, k => x.g.scale.setScalar(Math.max(.01, k)), ease.back); await this.ui.stormNews(s); await wait(this.w, .3);
+  }
+  async $calm(e) { this.view.storms = this.view.storms.filter(s => s.u !== e.u); this.unstorm(e.u); this.omens(); this.ui.storms(); }
+  async $braved(e) { this.num(this.w.pos(e.i, 1.3), 'Weathered it!', 'good'); await wait(this.w, .3); }
+  /** The storm lands. Each one hits in its own way; the damage numbers follow. */
+  async $strike(e) {
+    const w = this.w, S = STORM[e.id], v = this.view, t = w.pos(e.i, .1), ring = near(v, e.i), x = this.storms.get(e.u); w.peek([e.i]); this.ui.unstorm(e.u); this.ui.banner(CARDS[e.id].n, '', 1.2); await wait(w, .55); const all = [e.i, ...ring], scar = () => { if (scar.done) return; scar.done = 1; for (const [i, k] of e.scars) { const L = v.tiles[i].scars ||= []; if (!L.includes(k)) L.push(k); } this.scars(.7); }, rise = (name, i, s, hold = 1.3, y = 0) => { const m = this.prop(name, .01, w.pos(i, y)); m.rotation.y = R(TAU); w.tween(.28, k => m.scale.setScalar(s * k + .01), ease.back).then(() => wait(w, hold)).then(() => w.tween(.5, k => m.scale.setScalar(s * (1 - k) + .001), ease.in)).then(() => m.done()); return m; };
+    switch (e.id) {
+      case 'skycrack': w.sky('violet', .2); for (let n = 0; n < 6; n++) { const big = n > 3, off = big ? t : t.clone().add(V(R(1.3, -1.3), 0, R(1.3, -1.3))), a = this.zap(off, 13, big ? .2 : .07, big ? '#ffffff' : '#d9c4ff', big ? 1.1 : .8), b = big ? this.zap(off, 13, .08, '#ffe14d', 1.6) : null; sfx(big ? 'thunder' : 'zap'); if (big) scar(); w.flash(t.clone().over(3), big ? '#fff3c0' : '#b9a0ff', big ? 170 : 70, .3); w.shake(big ? 1.5 : .3); this.burst(off, big ? COL.gold : COL.violet, big ? 40 : 8, { v: big ? 9 : 4, up: big ? 6 : 2 }); await wait(w, big ? .16 : .06); a(); b?.(); await wait(w, big ? .1 : .05); } this.ring(t, '#ffe14d', 4.5, .8); this.puffs(t, COL.dark, 14, { v: 4, up: 3 }); break;
+      case 'wildfire': sfx('fire'); scar(); w.sky('red', .4); rise('flame', e.i, .95, 1.7); w.flash(t.clone().over(2), '#ff6a1e', 120, 1); w.shake(.7); this.burst(t, COL.fire, 60, { v: 6, up: 8, s: .2, life: 1.2 }); await wait(w, .3); sfx('fire'); ring.forEach((i, k) => { rise('flame', i, .5 + (k % 3) * .06, 1.1); this.burst(w.pos(i, .2), COL.fire, 12, { v: 2.5, up: 5 }); }); await wait(w, .35); break;
+      case 'longwinter': sfx('wind'); for (let i = 0; i < 90; i++) this.sp.add(t.clone().add(V(-6 + R(3), R(3), R(3, -3))), V(R(11, 7), R(.4, -1), R(1.5, -1.5)), pick(COL.ice), R(.13, .05), R(1.2, .6), 0, .3); await wait(w, .55); sfx('ice'); scar(); rise('icespike', e.i, .95, 1.6); w.flash(t.clone().over(2), '#7df3ff', 60, .6); w.shake(.8); this.ring(t, '#cfeaff', 4.2, .7); ring.forEach((i, k) => rise('icespike', i, .45 + (k % 3) * .07, 1.2)); await wait(w, .35); break;
+      case 'quake': sfx('rumble'); for (let n = 0; n < 5; n++) { w.shake(1.1 + n * .15); all.forEach(i => this.puffs(w.pos(i, .1), COL.dust, 2, { v: 1.6, s: .24 })); if (n === 2) { scar(); const m = rise('chasm', e.i, .85, 1.7); m.rotation.y = R(.4, -.4); w.flash(t.clone().over(1), '#ff7a1e', 170, 1.1); this.burst(t, COL.fire, 34, { v: 3, up: 8 }); sfx('boom'); ring.forEach(i => rise('rocks', i, .42, 1.1)); } await wait(w, .17); } break;
+      case 'starflood': { sfx('flood'); const m = this.prop('wave', 1.7, t.clone()), a = t.clone().add(V(-6.5, 0, 0)), b = t.clone().add(V(5.5, 0, 0)); let hit; const done = w.tween(1.5, k => { m.position.lerpVectors(a, b, k); m.position.y = t.y - .25 - Math.max(0, .18 - k) * 14 - Math.max(0, k - .75) * 9; for (let i = 0; i < 2; i++) this.sp.add(m.position.clone().add(V(R(1.6), R(2.2, .6), R(2, -2))), V(R(4, 1), R(3), R(1, -1)), pick(['#ffffff', '#7ac0ff', '#ffe9a0']), R(.15, .05), R(.8, .4), 7); if (k > .5 && !hit) { hit = 1; w.shake(1.3); scar(); this.ring(t, '#7ac0ff', 4.5, .8); this.burst(t, ['#ffffff', '#7ac0ff', '#3f7fe0'], 60, { v: 7, up: 6 }); } }, ease.lin).then(() => m.done()); await wait(w, .95); break; }
+      case 'moonfall': { sfx('ult'); w.sky('red', .5); if (x) { this.storms.delete(e.u); const y = x.g.position.y; await w.tween(.45, k => { x.g.position.y = y + k * 3; x.g.scale.setScalar(1 + k * 1.1); }, ease.out); await w.tween(.3, k => { x.g.position.y = y + 3 - (y + 2.2 - t.y) * k; }, ease.in); w.tween(1.8, k => { const q = Math.max(0, k - .45) / .55; x.g.position.y = t.y + .8 - q * 4; x.g.scale.setScalar(2.1 * (1 - q * .5)); }, ease.lin).then(() => { w.scene.remove(x.g); }); } sfx('boom'); sfx('rumble'); scar(); w.shake(2.4); w.flash(t.clone().over(3), '#e0a0ff', 190, .9); [6, 4, 2.4].forEach((r, i) => this.ring(t, ['#ffffff', '#d05aff', '#ffe14d'][i], r, .7 + i * .15)); this.burst(t, COL.violet.concat(COL.gold), 90, { v: 10, up: 8, s: .22, life: 1.3 }); all.forEach(i => this.puffs(w.pos(i, .1), COL.dark, 5, { v: 4, s: .36, up: 3 })); await wait(w, .4); break; }
+    }
+    scar(); v.storms = v.storms.filter(s => s.u !== e.u); this.unstorm(e.u); this.omens(); w.sky(EVENTS[v.event]?.sky || 'violet', 2); await wait(w, .2);
+  }
   async $dream(e) {
     const s = this.w.seats[e.p], o = this.w.pos(s.i).add(V(0, 2.6, .4)), model = { tea: 'teapot', page: 'tome', crow: 'raven', horn: 'horn', hiccup: 'hourglass', banish: 0 }[e.id]; if (!model) return; sfx({ horn: 'horn', crow: 'caw', hiccup: 'ice', tea: 'mana', page: 'poof' }[e.id]); const m = this.prop(model, .01, o), z = model === 'raven' ? 1.5 : 1.4; this.w.peek([s.i]); m.lookAt(this.w.cam.position.x, m.position.y, this.w.cam.position.z);
     const ry = m.rotation.y; await this.w.tween(.4, k => m.scale.setScalar(z * k + .01), ease.back); await this.w.tween(.65, k => { if (e.id === 'tea') { m.rotation.z = -Math.sin(k * Math.PI) * .6; if (Math.random() < .7) this.sp.add(m.localToWorld(V(.75, .6, 0)), V(R(.6), 0, 0), pick(COL.ice), .13, .8, 7); } else if (e.id === 'hiccup') m.rotation.z = k * TAU; else if (e.id === 'page') { m.position.y = o.y + Math.sin(k * 9) * .12; if (Math.random() < .5) this.sp.add(m.position.clone(), V(R(2, -2), R(3, 1), R(2, -2)), pick(COL.violet), .13, .8); } else m.scale.setScalar(z * (1 + Math.sin(k * 20) * .06)); }, ease.lin); this.burst(o, COL.violet, 22); await this.w.tween(.2, k => m.scale.setScalar(z * (1 - k) + .001)); m.done();
@@ -155,6 +191,6 @@ export class Stage {
   // ---------------------------------------------------------------- target rings
   mark(list, color = '#ffe14d') { if (!this.w.seats) return; const l = []; for (const t of list) { if (!t) continue; if (t.i !== undefined) l.push([t.i, t.c || color]); else this.view.tiles.forEach(z => { if (z.o === t.p) l.push([z.i, t.c || color]); }); } this.w.mark(l); }
   unmark() { if (this.w.seats) this.w.mark([]); }
-  reset() { for (const u of [...this.units.keys()]) this.drop(u); this.unmark(); this.sp.p = []; this.pf.p = []; this.duel = null; this.spored = null; this.w.sky('violet', .3); this.w.wake(0); }
+  reset() { for (const u of [...this.storms.keys()]) this.unstorm(u); this.w.omens = []; this.broken.clear(); for (const u of [...this.units.keys()]) this.drop(u); this.unmark(); this.sp.p = []; this.pf.p = []; this.duel = null; this.spored = null; this.w.sky('violet', .3); this.w.wake(0); }
 }
 const pick = a => a[Math.random() * a.length | 0];

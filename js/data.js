@@ -52,7 +52,16 @@ export const CARDS = {
   lightning: { n: 'Sky Tantrum', t: 'spell', c: 5, target: 'foe', spell: { dmg: 5, pierce: 1 }, x: 'Deal 5 damage. Ignores walls.', f: 'The clouds had a bad day.', q: 3 },
   siphon:    { n: 'Soul Sip', t: 'spell', c: 6, target: 'foe', spell: { dmg: 5, drain: 4 }, x: 'Deal 5 damage and heal your king by 4.', f: 'Notes of cherry, smoke and regret.', q: 2 },
   skysword:  { n: 'Sword of the Sky', t: 'spell', c: 7, target: 'foe', spell: { dmg: 9 }, x: 'Deal 9 damage.', f: 'Somebody up there dropped it. Somebody up there is sorry.', q: 3 },
-  meteor:    { n: 'Furious Meteor', t: 'spell', c: 9, target: 'foe', spell: { dmg: 10, scorch: 1 }, x: 'Deal 10 damage. If nobody is left standing, the space becomes free.', f: 'It has been angry since the dinosaurs.', q: 2 },
+  meteor:    { n: 'Furious Meteor', t: 'spell', c: 9, target: 'foe', spell: { dmg: 10, scorch: 1 }, x: 'Deal 10 damage. If nobody is left standing, the space becomes dead land.', f: 'It has been angry since the dinosaurs.', q: 2 },
+
+  // ---- storms, 11 to 18 mana: you name the spot, the land itself does the rest. They land when the victim's next turn ends,
+  // so the victim can defend, run or ignore it. dmg = the spot, wide = every space around it, whoever stands there
+  longwinter:{ n: 'The Long Winter', t: 'storm', c: 11, target: 'storm', storm: { dmg: 7, wide: 3, chill: 1 }, x: '7 damage to a spot, 3 around it. Every army left standing is frozen for a turn.', f: 'It was only meant to be a short one.', q: 2 },
+  skycrack:  { n: 'The Sky Cracks', t: 'storm', c: 12, target: 'storm', storm: { dmg: 15 }, x: 'Lightning strikes one spot for 15 damage.', f: 'Something on the other side was knocking.', q: 3 },
+  wildfire:  { n: 'Walking Fire', t: 'storm', c: 12, target: 'storm', storm: { dmg: 9, wide: 3, burn: 2, turns: 2, dead: 1 }, x: '9 damage to a spot, 3 around it. The spot burns on for 2 turns, and becomes dead land.', f: 'It learned to walk. Nobody will say who taught it.', q: 2 },
+  quake:     { n: 'The Ground Yawns', t: 'storm', c: 14, target: 'storm', storm: { dmg: 11, wide: 5, dead: 1 }, x: 'An earthquake: 11 damage to a spot, 5 around it. The spot becomes dead land.', f: 'Even the ground is tired of this war.', q: 2 },
+  starflood: { n: 'Star Flood', t: 'storm', c: 15, target: 'storm', storm: { dmg: 10, wide: 4, wash: 1 }, x: '10 damage to a spot, 4 around it. Enemy land with nobody and nothing left on it is washed free.', f: 'Bring a boat. Bring a very quiet boat.', q: 2 },
+  moonfall:  { n: 'Moonfall', t: 'storm', c: 18, target: 'storm', storm: { dmg: 20, wide: 6, dead: 1 }, x: 'The moon itself: 20 damage to a spot, 6 around it. The spot becomes dead land.', f: 'She got tired of watching.', q: 1 },
 
   // ---- dreams, 0 to 4 mana: tricks that bend the rules
   tea:       { n: 'Moon Tea', t: 'dream', c: 0, target: 'none', dream: { mana: 4 }, x: 'Gain 4 mana this turn.', f: 'Steep for one century.', q: 3 },
@@ -64,7 +73,7 @@ export const CARDS = {
 };
 
 export const TYPES = {
-  defend: { name: 'Defend', icon: 'shield' }, army: { name: 'Army', icon: 'sword' }, spell: { name: 'Spell', icon: 'bolt' }, dream: { name: 'Dream', icon: 'moon' },
+  defend: { name: 'Defend', icon: 'shield' }, army: { name: 'Army', icon: 'sword' }, spell: { name: 'Spell', icon: 'bolt' }, storm: { name: 'Storm', icon: 'storm' }, dream: { name: 'Dream', icon: 'moon' },
 };
 
 export const HEROES = {
@@ -83,8 +92,8 @@ export const HEROES = {
 };
 
 export const QUESTS = {
-  build:  { x: 'Place 3 defend cards', goal: 3 }, march: { x: 'Play 3 army cards', goal: 3 }, cast: { x: 'Cast 3 spells', goal: 3 },
-  take:   { x: 'Take 3 enemy spaces', goal: 3 }, claim: { x: 'Claim 8 free spaces', goal: 8 }, hold: { x: 'Stop 2 attacks', goal: 2 },
+  build:  { x: 'Place 3 defend cards', goal: 3 }, march: { x: 'Play 3 army cards', goal: 3 }, cast: { x: 'Cast 3 spells or storms', goal: 3 },
+  take:   { x: 'Take 3 enemy spaces', goal: 3 }, claim: { x: 'Claim 8 free spaces', goal: 8 }, hold: { x: 'Stop 2 attacks or storms', goal: 2 },
   flurry: { x: 'Play 4 cards in one turn', goal: 4 }, dream: { x: 'Play 2 dream cards', goal: 2 },
 };
 

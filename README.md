@@ -12,12 +12,14 @@ Everyone shares one big dream: a land of hills, forests, rivers and mountains th
 
 1. **Roll** two 20-sided dice. The total is your mana for the turn.
 2. **Move** your armies up to 2 spaces. Free land they cross becomes yours. Enemy land is a fight, and the stronger side wins.
-3. **Play** as many cards as your mana allows. Defend cards cost 1 to 5, armies and spells cost up to 10.
+3. **Play** as many cards as your mana allows. Defend cards cost 1 to 5, armies and spells cost up to 10, storms cost 11 to 18.
 4. **End your turn.**
 
 Mountains block the way, so the passes between them matter. Armies on hills defend better. Every king has a **safe zone** that stays shut until round 4, and after that opens only to somebody who holds more land than that king. Beat a king and you take everything they held. If nobody has won when dawn comes after round 12, whoever holds the most land wakes up.
 
-There are 36 cards, 4 heroes with their own powers, quests, and strange dream events from round 3.
+**Storms** strike a spot you name, but only when that player's next turn ends, so they can defend it, move away or ignore it. The ground stays broken until the game ends, and the worst storms leave **dead land**: nobody can own it again, but armies can still fight on it.
+
+There are 42 cards, 4 heroes with their own powers, quests, and strange dream events from round 3.
 
 ## Ways to play
 

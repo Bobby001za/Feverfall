@@ -573,3 +573,34 @@ def mound():
 def hut():
     m = Model('hut'); m.box('warm', (0, 0, .28), (.8, .62, .56), bev=.03); m.box('barkd', (0, -.33, .2), (.18, .04, .38), bev=.01); m.box('g_window', (.25, -.32, .34), (.15, .03, .15), bev=.01); m.box('g_window', (-.25, -.32, .34), (.15, .03, .15), bev=.01)
     m.prism('blued', [(-.52, .5), (.52, .5), (0, 1.02)], .8, (0, 0, 0)); m.box('greyd', (.24, .1, .92), (.13, .13, .36), bev=.02); return m
+
+# ---- storms
+@model
+def icespike():
+    m = Model('icespike')
+    for x, y, h, r, tx, ty in ((0, 0, 1.7, .3, 3, -4), (.34, .1, 1.15, .22, 6, 20), (-.36, .04, 1.25, .23, -4, -19), (.1, -.3, .85, .19, 24, 6), (-.16, -.26, .6, .15, 26, -16), (.1, .34, 1.0, .2, -20, 5)): m.cyl('g_cyan' if h > 1.6 else 'steel', (x, y, 0), r, 0, h, 6, (tx, ty, 0))
+    m.rock('white', (0, 0, .02), (.62, .55, .14)); return m
+@model
+def wave():
+    # one tall breaking wave: a curling body cut in thin slices, with claws of foam along the lip
+    m = Model('wave'); n = 13
+    for i in range(n):
+        u = i / (n - 1) * 2 - 1; k = (1 - abs(u) ** 2.4) * .8 + .2; c = k * (1 + .06 * math.sin(i * 2.1)); y = u * 1.35; w = .55 + .45 * k
+        out = [(-1.15, 0), (-.95, .22), (-.72, .62), (-.42, 1.08), (-.05, 1.4), (.34, 1.5), (.68, 1.36), (.86, 1.06), (.82, .8), (.66, .98), (.4, 1.1), (.14, 1.0), (-.04, .74), (-.08, .42), (.06, .16), (.4, 0)]
+        m.prism('blue' if i % 3 else 'water', [(x * w, z * c) for x, z in out], .23, (0, y, 0))
+        for x, z, r in ((.8, .93, .1), (.88, 1.1, .085), (.72, 1.36, .07), (.45, 1.5, .055)): m.ball('steel', (x * w, y + (.05 if i % 2 else -.05), z * c), (r, r * 1.1, r), u=8, v=6)
+    return m
+@model
+def flame():
+    m = Model('flame')
+    for x, y, k in ((0, .1, 2.7), (.42, .12, 1.8), (-.42, .1, 2.0), (.16, -.24, 1.4), (-.22, -.22, 1.2)): m.flame((x, y, 0), k)
+    return m
+@model
+def chasm():
+    # the ground torn open, light coming up out of it
+    m = Model('chasm'); zig = [(-1.5, .1), (-1.0, -.12), (-.55, .16), (-.1, -.14), (.35, .15), (.85, -.1), (1.5, .08)]
+    for (x0, y0), (x1, y1) in zip(zig, zig[1:]):
+        a = math.degrees(math.atan2(y1 - y0, x1 - x0)); L = math.hypot(x1 - x0, y1 - y0); cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; m.box('g_flame', (cx, cy, .03), (L * 1.1, .34, .05), (0, 0, a)); m.box('g_yellow', (cx, cy, .055), (L * 1.05, .13, .05), (0, 0, a))
+        for s in (1, -1): m.box('stoned' if s > 0 else 'stone', (cx, cy + s * .42, .14), (L * .96, .44, .3), (-s * 24, 0, a + s * 5))
+    for x, y, r in ((-.8, -.75, .2), (.65, -.7, .24), (1.1, .7, .22), (-.35, .75, .18)): m.rock('stone', (x, y, .06), (r, r, r * .8))
+    return m

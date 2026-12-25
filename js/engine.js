@@ -26,7 +26,7 @@ function terrain(k, n, rnd, flat) {
   put('farm', 3, 3, 1); put('camp', 3, 4, 1); put('well', n - 1, 9); put('farm', 4, 9); if (k === 2) put('camp', 5, 9); return { T, seats: S };
 }
 /** How much of the board a player holds. The Dream Door counts as three. */
-export const space = (g, p) => g.tiles.reduce((n, t) => n + (t.o === p ? (t.land === 'door' ? R.door : 1) : 0), 0);
+export const space = (g, p) => g.tiles.reduce((n, t) => n + (t.o === p && !t.dead ? (t.land === 'door' ? R.door : 1) : 0), 0);
 /** A king's safe zone stays shut until the siege round, and after that to anyone who does not hold more of the board than that king. */
 export function locked(g, pi, t) { return t.zone >= 0 && t.o === t.zone && t.zone !== pi && !open(g, pi, t.zone); }
 export const shutWhy = (g, t) => g.round < R.siege ? `Safe zone. No castle opens before round ${R.siege}` : `Safe zone. Hold more spaces than ${g.players[t.zone].name} to open it`;
@@ -35,7 +35,7 @@ const held = (g, p, land) => g.tiles.filter(t => t.o === p && t.land === land).l
 
 export function newGame(seats, seed = (Math.random() * 2 ** 31) | 0, { n = BOARDS[seats.length].n, flat } = {}) {
   const B = BOARDS[seats.length], M = map(n), tr = { rng: (seed || 1) ^ 0x51ab3c }, L = terrain(seats.length, n, () => rand(tr), flat);
-  const g = { seed, rng: seed || 1, uid: 1, round: 1, turn: 0, phase: 'roll', event: null, winner: -1, by: '', n, tiles: M.at.map(([q, r], i) => ({ i, q, r, o: -1, ...L.T[i], zone: -1, castle: -1, unit: null, defs: [], burn: null })), deck: [], discard: [], players: [], ev: [] };
+  const g = { seed, rng: seed || 1, uid: 1, round: 1, turn: 0, phase: 'roll', event: null, winner: -1, by: '', n, tiles: M.at.map(([q, r], i) => ({ i, q, r, o: -1, ...L.T[i], zone: -1, castle: -1, unit: null, defs: [], burn: null })), storms: [], deck: [], discard: [], players: [], ev: [] };
   for (const [k, c] of Object.entries(CARDS)) for (let i = 0; i < c.q; i++) g.deck.push({ u: g.uid++, id: k }); shuffle(g, g.deck);
   seats.forEach((s, i) => {
     const p = { i, name: s.name, hero: s.hero, bot: !!s.bot, alive: true, castle: L.seats[i], king: R.king, hand: [], mana: 0, dice: null, fever: 0, level: 1, quest: null, played: 0, stuck: 0, stats: { taken: 0, killed: 0, stopped: 0, played: 0 } };
@@ -54,7 +54,7 @@ const say = (g, e) => { g.ev.push(clone(e)); return e; };
 const mkDef = (g, id, d) => ({ u: g.uid++, id, ...clone(d) });
 function unit(g, id, a, str) { const { count, model, rush, ...k } = a; return { u: g.uid++, id, ...k, str: Math.min(R.most, str), done: !rush, ice: 0 }; }
 
-export function cost(g, p, card) { const c = CARDS[card.id], h = p.hero; let k = c.c; if (h === 'knight' && c.t === 'defend') k--; if (h === 'wizard' && c.t === 'spell') k--; return Math.max(c.c ? 1 : 0, k); }
+export function cost(g, p, card) { const c = CARDS[card.id], h = p.hero; let k = c.c; if (h === 'knight' && c.t === 'defend') k--; if (h === 'wizard' && (c.t === 'spell' || c.t === 'storm')) k--; return Math.max(c.c ? 1 : 0, k); }
 export const redreamCost = p => (p.hero === 'scholar' ? R.redream - 1 : R.redream);
 
 function draw(g, p, n, why) { const got = []; while (n-- > 0 && p.hand.length < R.handMax) { const c = pull(g); if (!c) break; p.hand.push(c); got.push(c); } if (got.length) say(g, { t: 'draw', p: p.i, n: got.length, cards: got, why }); }
@@ -67,12 +67,19 @@ function fever(g, p, n) { if (!p?.alive) return; const was = p.fever; p.fever = 
 function heal(g, p, n) { const v = Math.min(R.king, p.king + n) - p.king; if (v > 0 && p.alive) { p.king += v; say(g, { t: 'heal', p: p.i, i: p.castle, n: v, hp: p.king }); } }
 
 // ------------------------------------------------------------------ taking and losing spaces
-function claim(g, p, t, how) { const was = t.o; if (was === p.i) return; t.o = p.i; t.burn = null; if (was >= 0) { t.defs = []; p.stats.taken++; quest(g, p, 'take'); fever(g, g.players[was], 1); } else quest(g, p, 'claim'); say(g, { t: 'claim', p: p.i, i: t.i, was, how }); }
+function claim(g, p, t, how) { const was = t.o; if (was === p.i) return; t.o = p.i; if (t.dead) { t.burn = null; t.defs = []; say(g, { t: 'claim', p: p.i, i: t.i, was, how: 'dead' }); return; } t.burn = null; if (was >= 0) { t.defs = []; p.stats.taken++; quest(g, p, 'take'); fever(g, g.players[was], 1); } else quest(g, p, 'claim'); say(g, { t: 'claim', p: p.i, i: t.i, was, how }); }
+/** Dead land: nobody can own it ever again. Armies may still stand on it and cards may still be played there; it is held only while something is on it. */
+function die(g, t) { if (t.dead || t.castle >= 0 || t.land === 'door') return; t.dead = 1; t.land = null; t.burn = null; say(g, { t: 'dead', i: t.i }); fade(g); }
+function fade(g) { for (const t of g.tiles) if (t.dead && t.o >= 0 && !t.unit && !t.defs.length) { const was = t.o; t.o = -1; t.burn = null; say(g, { t: 'claim', p: -1, i: t.i, was, how: 'dead' }); } }
+/** Marks the land keeps until the game ends. '~' means it was beside the spot. */
+function scar(t, k) { (t.scars ||= []).includes(k) || t.scars.push(k); return [t.i, k]; }
 function drop(g, t, d) { const i = t.defs.indexOf(d); if (i >= 0) { t.defs.splice(i, 1); say(g, { t: 'defgone', i: t.i, u: d.u }); } }
 function kill(g, t, by) { const u = t.unit; t.unit = null; say(g, { t: 'die', i: t.i, u: u.u }); if (by && by.i !== t.o) { by.stats.killed++; fever(g, g.players[t.o], 1); } }
 function king(g, by, p, n) {
+  if (by && !by.alive) by = null; // a storm or a fire can outlive the player who sent it
   n = Math.min(n, p.king); if (n <= 0 || !p.alive) return; p.king -= n; say(g, { t: 'king', p: p.i, i: p.castle, n, hp: p.king, by: by?.i ?? -1 }); fever(g, p, Math.ceil(n / 2)); if (p.king > 0) return;
   p.alive = false; g.discard.push(...p.hand); p.hand = []; const mine = g.tiles.filter(t => t.o === p.i); mine.forEach(t => { t.unit = null; t.defs = []; t.burn = null; t.o = by ? by.i : -1; }); g.tiles.forEach(t => { if (t.zone === p.i) t.zone = -1; }); say(g, { t: 'out', p: p.i, by: by?.i ?? -1, tiles: mine.map(t => t.i) }); if (by) by.stats.taken += mine.length;
+  for (const s of g.storms.filter(s => s.to === p.i)) { g.storms.splice(g.storms.indexOf(s), 1); say(g, { t: 'calm', u: s.u }); }
   const a = g.players.filter(q => q.alive); if (a.length <= 1) finish(g, a[0]?.i ?? -1, 'king');
 }
 function finish(g, w, by) { if (g.phase === 'over') return; g.phase = 'over'; g.winner = w; g.by = by; say(g, { t: 'win', p: w, by, space: g.players.map(p => p.alive ? space(g, p.i) : 0) }); }
@@ -121,7 +128,7 @@ function beginTurn(g) {
   const p = g.players[g.turn]; p.mana = 0; p.dice = null; p.played = 0; g.phase = 'roll'; say(g, { t: 'turn', p: p.i, round: g.round });
   for (const t of g.tiles) if (t.o === p.i) { if (t.unit) { t.unit.done = false; } if (t.burn) { say(g, { t: 'burntick', i: t.i }); hurt(g, g.players[t.burn.o], t, t.burn.n, { raw: 1 }); if (!p.alive) break; if (t.burn && --t.burn.t <= 0) t.burn = null; } } if (!p.alive && g.phase !== 'over') nextTurn(g);
 }
-function endTurn(g, p) { for (const t of g.tiles) if (t.o === p.i && t.unit?.ice > 0 && --t.unit.ice === 0) say(g, { t: 'thaw', i: t.i, u: t.unit.u }); p.stuck = 0; nextTurn(g); }
+function endTurn(g, p) { for (const t of g.tiles) if (t.o === p.i && t.unit?.ice > 0 && --t.unit.ice === 0) say(g, { t: 'thaw', i: t.i, u: t.unit.u }); p.stuck = 0; for (const s of g.storms.filter(s => s.to === p.i)) { if (g.phase === 'over') return; strike(g, s); } nextTurn(g); }
 function nextTurn(g) {
   if (g.phase === 'over') return; let n = g.turn; do { n++; if (n >= g.players.length) { n = 0; g.round++; if (g.round > R.dawn) return dawnBreaks(g); omen(g); } } while (!g.players[n].alive); g.turn = n; beginTurn(g);
 }
@@ -137,21 +144,36 @@ export function whyNot(g, pi, card, tg) {
   const p = g.players[pi], c = CARDS[card.id]; if (cost(g, p, card) > p.mana) return 'Not enough mana'; if (c.target === 'none') return ''; if (!tg) return 'Pick a target';
   if (c.target === 'player') { const q = g.players[tg.p]; return q && q.alive && tg.p !== pi ? '' : 'Pick an enemy'; }
   const t = g.tiles[tg.i]; if (!t) return 'Pick a space'; if (t.peak) return 'Nobody can stand on a mountain'; const mine = t.o === pi, touch = () => near(g, t.i).some(i => g.tiles[i].o === pi);
-  if (c.target === 'own') return !mine ? 'Pick a space you hold' : t.defs.length >= R.defs ? 'No room for more defences here' : '';
+  if (c.target === 'own') return !mine && !(t.dead && t.o < 0 && touch()) ? 'Pick a space you hold' : t.defs.length >= R.defs ? 'No room for more defences here' : '';
   if (c.target === 'deploy') return mine ? (t.castle >= 0 ? 'Leave your king some room' : t.unit?.str >= R.most ? 'That army cannot grow any more' : '') : t.o >= 0 ? 'Armies land on your own or free spaces' : touch() ? '' : 'Pick a space next to yours';
-  if (c.target === 'free') return t.o >= 0 ? 'Pick a free space' : touch() ? '' : 'Pick a space next to yours';
+  if (c.target === 'free') return t.dead ? 'Dead land. Nobody can live here again' : t.o >= 0 ? 'Pick a free space' : touch() ? '' : 'Pick a space next to yours';
   if (c.target === 'mend') return !mine ? 'Pick your own army or king' : t.castle === pi ? (p.king < R.king ? '' : 'Your king is in good health') : !t.unit ? 'Nobody is there' : t.unit.str >= R.most ? 'That army cannot grow any more' : '';
+  if (c.target === 'storm' && g.storms.some(s => s.i === t.i)) return 'A storm is already on its way there';
   if (mine || t.o < 0) return 'Pick an enemy space'; if (locked(g, pi, t)) return shutWhy(g, t);
-  if (c.target === 'army') return t.unit ? '' : 'Pick an enemy army'; if (c.spell?.rust) return t.defs.length ? '' : 'No defences to break there'; return t.unit || t.defs.length || (t.castle >= 0 && t.castle === t.o) ? '' : 'Nothing to hit there';
+  if (c.target === 'storm') return ''; if (c.target === 'army') return t.unit ? '' : 'Pick an enemy army'; if (c.spell?.rust) return t.defs.length ? '' : 'No defences to break there'; return t.unit || t.defs.length || (t.castle >= 0 && t.castle === t.o) ? '' : 'Nothing to hit there';
 }
 export function targets(g, pi, card) { const c = CARDS[card.id]; if (c.target === 'none') return []; return (c.target === 'player' ? g.players.map(q => ({ p: q.i })) : g.tiles.map(t => ({ i: t.i }))).filter(t => !whyNot(g, pi, card, t)); }
 
 function cast(g, p, t, s) {
   const gar = t.defs.find(d => d.spellproof); if (gar) { gar.spellproof = 0; say(g, { t: 'eat', i: t.i, u: gar.u }); if (!(gar.uses > 0)) drop(g, t, gar); return; }
   const w = t.defs.find(d => d.ward || d.mirror); if (w) { drop(g, t, w); if (w.mirror) { const m = g.tiles.filter(z => z.o === p.i && z.unit).sort((a, b) => b.unit.str - a.unit.str)[0] || g.tiles[p.castle]; say(g, { t: 'mirror', i: t.i, to: m.i, spell: 1 }); hurt(g, g.players[t.o], m, s.dmg || 2, { raw: 1 }); } else say(g, { t: 'ward', i: t.i }); return; }
+  if (s.scorch) { const [i, k] = scar(t, 'meteor'); say(g, { t: 'scar', i, k }); }
   if (s.rust) for (const d of [...t.defs]) drop(g, t, d); const n = s.dmg || s.all || 0, o = t.o; if (n) hurt(g, p, t, n, { pierce: s.pierce }); if (g.phase === 'over' || t.o !== o) return;
-  if (s.burn) { t.burn = { n: s.burn, t: s.turns, o: p.i }; say(g, { t: 'burn', i: t.i, n: s.burn, turns: s.turns }); } if (s.scorch && !t.unit && t.castle < 0) { for (const d of [...t.defs]) drop(g, t, d); t.o = -1; t.burn = null; say(g, { t: 'claim', p: -1, i: t.i, was: o, how: 'scorch' }); }
+  if (s.burn) { t.burn = { n: s.burn, t: s.turns, o: p.i }; say(g, { t: 'burn', i: t.i, n: s.burn, turns: s.turns }); } if (s.scorch && !t.unit && t.castle < 0) { for (const d of [...t.defs]) drop(g, t, d); if (t.land === 'door') { t.o = -1; t.burn = null; say(g, { t: 'claim', p: -1, i: t.i, was: o, how: 'scorch' }); } else die(g, t); }
 }
+// ------------------------------------------------------------------ storms
+/** The land strikes. It hits whoever stands there, even the one who called it. Kings are only hurt when they are the spot. */
+function strike(g, s) {
+  if (!g.storms.includes(s)) return; g.storms.splice(g.storms.indexOf(s), 1); const S = CARDS[s.id].storm, p = g.players[s.by], mid = g.tiles[s.i], q = g.players[s.to], shield = mid.defs.find(d => d.spellproof || d.ward || d.mirror), thru = S.dmg > mid.defs.reduce((n, d) => n + (d.wall || 0), 0), scars = shield ? [] : [scar(mid, s.id)]; if (S.wide) for (const i of near(g, mid.i)) if (g.tiles[i].castle < 0) scars.push(scar(g.tiles[i], '~' + s.id)); say(g, { t: 'strike', u: s.u, id: s.id, i: s.i, by: s.by, scars }); const was = mid.unit ? mid.unit.str : mid.o === s.to && mid.castle === s.to ? q.king : 0, own = mid.o;
+  const ring = S.wide ? near(g, mid.i).map(i => g.tiles[i]) : [], hit = (t, n) => { const o = t.o; hurt(g, o === s.by ? null : p, t, n); if (g.phase === 'over') return; if (S.chill && t.unit && !(t.unit.ice > 0)) { t.unit.ice = 1; say(g, { t: 'freeze', u: t.unit.u, i: t.i, str: t.unit.str }); } if (S.wash && t.o === o && o >= 0 && o !== s.by && !t.unit && !t.defs.length && t.castle < 0) { t.o = -1; t.burn = null; say(g, { t: 'claim', p: -1, i: t.i, was: o, how: 'scorch' }); } };
+  if (shield) cast(g, p, mid, { dmg: S.dmg }); else { hit(mid, S.dmg); if (g.phase !== 'over' && S.dead && thru) die(g, mid); if (g.phase !== 'over' && S.burn && mid.o >= 0 && mid.o !== s.by) { mid.burn = { n: S.burn, t: S.turns, o: s.by }; say(g, { t: 'burn', i: mid.i, n: S.burn, turns: S.turns }); } }
+  if (g.phase === 'over') return; const now = mid.unit ? mid.unit.str : mid.o === s.to && mid.castle === s.to ? q.king : 0; if (was && now >= was && own === s.to && q.alive) { q.stats.stopped++; quest(g, q, 'hold'); say(g, { t: 'braved', i: mid.i, p: q.i }); }
+  for (const t of ring) if (t.castle < 0) hit(t, S.wide);
+}
+/** What this storm would do to its spot if it hit right now. */
+export function outlook(g, s) { const t = g.tiles[s.i], S = CARDS[s.id].storm; if (t.defs.some(d => d.spellproof || d.ward || d.mirror)) return { safe: 1, n: 0, dies: 0 }; const n = Math.max(0, S.dmg - t.defs.reduce((n, d) => n + (d.wall || 0), 0)), hp = t.unit ? t.unit.str : t.castle >= 0 && t.o === t.castle ? g.players[t.castle].king : 0; return { safe: !n, n, hp, dies: hp > 0 && n >= hp }; }
+/** Storm damage waiting for one player on one space. */
+export const doom = (g, pi, i) => g.storms.reduce((n, s) => { if (s.to !== pi) return n; const S = CARDS[s.id].storm; return n + (s.i === i ? outlook(g, s).n : S.wide && g.tiles[i].castle < 0 && near(g, s.i).includes(i) ? S.wide : 0); }, 0);
 export const worth = d => (d.wall || 0) + (d.tower || 0) * Math.min(d.uses || 0, 3) * .8 + (d.ward ? 7 : 0) + (d.mirror ? 8 : 0) + (d.spellproof ? 2 : 0);
 const exposed = (g, pi, q) => g.tiles.filter(t => t.o === q && t.unit && !locked(g, pi, t));
 
@@ -170,11 +192,12 @@ const ACT = {
     if (g.phase !== 'play') return 'Roll the dice first'; const i = p.hand.findIndex(c => c.u === u); if (i < 0) return 'That card is not in your hand'; const card = p.hand[i], c = CARDS[card.id], no = whyNot(g, p.i, card, tg); if (no) return no; const k = cost(g, p, card), t = tg && g.tiles[tg.i];
     p.hand.splice(i, 1); g.discard.push(card); p.mana -= k; p.played++; p.stats.played++; say(g, { t: 'play', p: p.i, card, tg: c.target === 'none' ? null : tg, mana: p.mana });
     if (c.t === 'defend') {
-      if (c.def) { const d = mkDef(g, card.id, c.def); t.defs.push(d); say(g, { t: 'def', i: t.i, d }); } if (c.boost) { if (t.unit) { const n = Math.min(R.most - t.unit.str, c.boost); t.unit.str += n; say(g, { t: 'rally', i: t.i, u: t.unit.u, n, str: t.unit.str, sprites: 1 }); } else heal(g, p, c.heal); }
-      if (c.settle) { claim(g, p, t, 'settle'); near(g, t.i).map(z => g.tiles[z]).filter(z => z.o < 0).sort((a, b) => !!b.land - !!a.land).slice(0, c.settle - 1).forEach(z => claim(g, p, z, 'settle')); } quest(g, p, 'build');
+      if (c.def) { if (t.o !== p.i) claim(g, p, t, 'dead'); const d = mkDef(g, card.id, c.def); t.defs.push(d); say(g, { t: 'def', i: t.i, d }); } if (c.boost) { if (t.unit) { const n = Math.min(R.most - t.unit.str, c.boost); t.unit.str += n; say(g, { t: 'rally', i: t.i, u: t.unit.u, n, str: t.unit.str, sprites: 1 }); } else heal(g, p, c.heal); }
+      if (c.settle) { claim(g, p, t, 'settle'); near(g, t.i).map(z => g.tiles[z]).filter(z => z.o < 0 && !z.dead).sort((a, b) => !!b.land - !!a.land).slice(0, c.settle - 1).forEach(z => claim(g, p, z, 'settle')); } quest(g, p, 'build');
     }
     if (c.t === 'army') { land(g, p, t, unit(g, card.id, c.army, strOf(g, p, c.army))); quest(g, p, 'march'); }
     if (c.t === 'spell') { const s = c.spell; say(g, { t: 'cast', p: p.i, id: card.id, tp: tg.p ?? t.o, i: tg.i ?? null }); if (s.all) for (const z of exposed(g, p.i, tg.p)) cast(g, p, z, s); else cast(g, p, t, s); if (s.drain) heal(g, p, s.drain); quest(g, p, 'cast'); }
+    if (c.t === 'storm') { const s = { u: card.u, id: card.id, i: t.i, by: p.i, to: t.o }; g.storms.push(s); say(g, { t: 'storm', s }); quest(g, p, 'cast'); }
     if (c.t === 'dream') {
       const d = c.dream; say(g, { t: 'dream', p: p.i, id: card.id, tg: tg || null }); if (d.mana) { p.mana += d.mana; say(g, { t: 'mana', p: p.i, v: p.mana }); } if (d.draw) draw(g, p, d.draw, 'card'); if (d.steal) steal(g, p, g.players[tg.p]);
       if (d.rally) for (const z of g.tiles) if (z.o === p.i && z.unit && z.unit.str < R.most) { const n = Math.min(d.rally, R.most - z.unit.str); z.unit.str += n; say(g, { t: 'rally', i: z.i, u: z.unit.u, n, str: z.unit.str }); }
@@ -197,7 +220,7 @@ const foes = (g, pi, t) => near(g, t.i).filter(i => g.tiles[i].o >= 0 && g.tiles
 /** Apply one action. Returns { ok, why, events }. The state only changes when ok is true. */
 export function act(g, pi, a) {
   if (g.phase === 'over') return { ok: false, why: 'The game is over' }; if (pi !== g.turn) return { ok: false, why: 'It is not your turn' }; if (!Object.hasOwn(ACT, a?.t)) return { ok: false, why: 'Unknown action' };
-  g.ev = []; const why = ACT[a.t](g, g.players[pi], a); const events = g.ev; g.ev = []; return { ok: !why, why, events };
+  g.ev = []; const why = ACT[a.t](g, g.players[pi], a); if (!why && g.phase !== 'over') fade(g); const events = g.ev; g.ev = []; return { ok: !why, why, events };
 }
 
 /** What one player may see: other hands are hidden, and so are quests and the deck. */
