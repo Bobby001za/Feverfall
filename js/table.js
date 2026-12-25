@@ -12,7 +12,7 @@ export class Table {
   resend(i) { this.seats[i].send?.({ t: 'start', view: viewFor(this.g, i), online: this.online, again: true }); }
   async next() {
     const tk = this.tk = (this.tk || 0) + 1; clearTimeout(this.clock); if (this.g.phase === 'over' || this.dead) return; const i = this.g.turn, s = this.seats[i]; await this.busy(); if (tk !== this.tk || this.dead) return;
-    if (s.bot || s.away) { this.clock = setTimeout(() => { if (tk === this.tk && !this.dead && !this.do(i, botAct(this.g, i, 1.3))) this.do(i, { t: this.g.phase === 'roll' ? 'roll' : 'end' }); }, 180); return; }
+    if (s.bot || s.away) { this.clock = setTimeout(() => { if (tk === this.tk && !this.dead && !this.do(i, botAct(this.g, i, 3))) this.do(i, { t: this.g.phase === 'roll' ? 'roll' : 'end' }); }, 180); return; }
     if (this.online) { if (this.turnOf !== i || this.turnRound !== this.g.round) { this.turnOf = i; this.turnRound = this.g.round; this.until = Date.now() + RULES.turnSeconds * 1000; } this.seats.forEach(z => z.send?.({ t: 'clock', p: i, left: this.until - Date.now() })); this.clock = setTimeout(() => { if (tk !== this.tk || this.dead) return; if (this.g.phase === 'roll') this.do(i, { t: 'roll' }); if (this.g.turn === i) this.do(i, { t: 'end' }); }, Math.max(500, this.until - Date.now())); }
   }
   away(i, v) { this.seats[i].away = v; if (this.g.turn === i) this.next(); }

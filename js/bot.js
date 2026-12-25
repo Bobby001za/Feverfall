@@ -1,44 +1,47 @@
 // A sleepy but decent opponent. It only looks at things a human in its seat could see.
 import { CARDS, HEROES, RULES as R } from './data.js';
-import { cost, targets, worth, redreamCost, ways, forecast, near, map, locked, space, open, outlook, doom } from './engine.js';
+import { cost, targets, redreamCost, ways, guard, siege, power, near, map, space, whyNot } from './engine.js';
 const LV = { door: 5, well: 3.5, farm: 3, camp: 2.4 }, val = t => t.dead ? .15 : 2.2 + (LV[t.land] || 0);
 
-/** The strongest enemy army that could walk in here next turn. */
-function threat(g, pi, t) { let m = 0; const M = map(g.n); for (const z of g.tiles) if (z.unit && z.o !== pi && M.dist(z.i, t.i) <= (z.unit.move || R.move)) { if (t.zone === pi && !open(g, z.o, pi) && !z.unit.siege) continue; m = Math.max(m, z.unit.str); } return m; }
-function guard(t) { return (t.unit ? t.unit.str + (t.hi ? R.hill : 0) : 0) + t.defs.reduce((n, d) => n + worth(d) * .9, 0); }
 /** How far each space is from something worth taking. */
-function pull(g, pi) { const d = g.tiles.map(t => t.o !== pi && !t.peak && !locked(g, pi, t) ? 0 : 99), q = g.tiles.filter(t => !d[t.i]).map(t => t.i); for (let k = 0; k < q.length; k++) for (const b of near(g, q[k])) if (d[b] === 99 && g.tiles[b].o === pi) { d[b] = d[q[k]] + 1; q.push(b); } return d; }
-function prey(g, pi) { return g.players.filter(q => q.alive && q.i !== pi && open(g, pi, q.i)).sort((a, b) => a.king - b.king)[0]; }
-
-function takes(g, pi, u, t) {
-  if (t.o < 0) return val(t) + near(g, t.i).filter(i => g.tiles[i].o !== pi).length * .22; const f = forecast(g, u, t);
-  if (t.castle >= 0 && t.castle === t.o) return f.win ? 200 : f.stopped ? 1 : f.king * 1.3 - u.str * .35 + 1; const w = t.defs.reduce((n, d) => n + worth(d), 0);
-  if (f.win) return val(t) + 1.8 + f.kill * .75 + w * .25 - (u.str - f.left) * .45; if (f.stopped) return w * .5 - (u.str - f.left) * .5 - 1; return f.kill * .7 - u.str * .75 + w * .1;
+function pull(g, pi) { const d = g.tiles.map(t => t.o !== pi && !t.peak ? 0 : 99), q = g.tiles.filter(t => !d[t.i]).map(t => t.i); for (let k = 0; k < q.length; k++) for (const b of near(g, q[k])) if (d[b] === 99 && g.tiles[b].o === pi) { d[b] = d[q[k]] + 1; q.push(b); } return d; }
+/** What this player loses if nothing more is done about the attacks on a space. */
+function risk(g, pi, i, S = siege(g, i)) { const t = g.tiles[i], p = g.players[pi]; if (!S.need) return 0; if (t.castle === pi) return Math.min(S.need, R.gash) >= p.king ? 90 : Math.min(S.need, R.gash) * (1.4 + 14 / p.king); return val(t) * 1.5 + (t.unit?.str || 0) * .9; }
+/** How much block this hand could still add there with the mana that is left. */
+function reach(g, pi, i) { const p = g.players[pi]; let m = p.mana, n = 0, room = R.defs - g.tiles[i].defs.length; for (const c of p.hand.filter(c => CARDS[c.id].def || (CARDS[c.id].boost && g.tiles[i].unit)).sort((a, b) => (CARDS[b.id].def?.wall || 2) - (CARDS[a.id].def?.wall || 2))) { const k = cost(g, p, c), D = CARDS[c.id].def; if (k > m || (D && room <= 0)) continue; m -= k; if (D) room--; n += D ? D.wall : CARDS[c.id].boost; } return n; }
+/** How much more attack this hand could still send after paying for the card in question. */
+function follow(g, pi, card) { const p = g.players[pi]; let m = p.mana - (card ? cost(g, p, card) : 0), n = 0; for (const c of p.hand.filter(c => c !== card && ['spell', 'storm'].includes(CARDS[c.id].t)).sort((a, b) => CARDS[b.id].c - CARDS[a.id].c)) { const k = cost(g, p, c); if (k <= m) { m -= k; n += CARDS[c.id].c; } } return n; }
+const walled = t => t.defs.reduce((n, d) => n + (d.wall || 0), 0);
+/** Is an attack worth n on this space a good idea, next to what is already on its way there? */
+function strike(g, pi, z, n, troops, sg, more = 0) {
+  const mine = g.storms.filter(s => s.by === pi && s.i === z.i), sent = mine.reduce((a, s) => a + power(g, s), 0), army = mine.some(s => s.kind === 'march' || s.kind === 'card'), G = guard(g, z, sg), was = sent > G, all = sent + n, q = g.players[z.o];
+  if (z.castle >= 0 && z.castle === z.o) { const open = Math.max(0, R.gash - Math.max(0, sent - G)), d = Math.min(open, Math.max(0, n - Math.max(0, G - sent))); return d > 0 && q.king <= R.gash && sent + n - G >= q.king ? 60   : d * (1 + 7 / q.king) - (troops ? n * .3 : 0) - .5 + (d <= 0 && q.lock > R.floor && sent + n > walled(z) && mine.length < R.crack ? .9 : 0) + (d <= 0 && more && sent + n + more > G + 3 ? 2.4 : 0); }
+  const prize = (troops || army ? val(z) * 1.7 : .3) + (z.unit?.str || 0) * .8 + z.defs.length * .4; if (all <= G) return all + more > G + 1 ? prize * .5 : -2; return (was ? (troops && !army ? prize * .8 : .7) : prize * .85) + Math.min(6, all - G) * (troops ? .3 : .12) - (troops && army ? 2 : 0);
 }
-function moveScore(g, pi, from, to, D, P) {
-  const a = g.tiles[from], b = g.tiles[to], u = a.unit, th = threat(g, pi, a), M = map(g.n), left = a.zone === pi ? 1.5 : 1; let s = th && u.str + 2 >= th ? -val(a) * .45 * left : 0; const c = P && P.castle; if (P) s += (M.dist(from, c) - M.dist(to, c)) * 1.5;
-  if (g.storms.length) s += (Math.min(doom(g, pi, from), u.str) - Math.min(doom(g, pi, to), u.str)) * .7;
-  if (b.o !== pi) return s + takes(g, pi, u, b); if (b.unit && b.unit.str + u.str > R.most) return -9; const tb = threat(g, pi, b); return s + (D[from] - D[to]) * .9 - .5 + (b.unit ? (D[to] <= 1 ? .5 : -.2) : 0) + (tb > guard(b) && tb <= guard(b) + u.str ? val(b) * .6 : 0);
+function moveScore(g, pi, from, to, D) {
+  const a = g.tiles[from], b = g.tiles[to], u = a.unit, SA = siege(g, from), n = u.str; let s = 0; if (SA.list.length) { const stay = SA.need <= 0; s += stay ? -n * .5 - val(a) : n * .8; }
+  if (b.o < 0) return s + val(b) + near(g, b.i).filter(i => g.tiles[i].o !== pi).length * .22; if (b.o !== pi) return s * .4 + strike(g, pi, b, n + (g.event === 'bloodmoon' ? 1 : 0), 1, u.siege) - (u.str > 5 ? .4 : 0);
+  if (b.unit && b.unit.str + n > R.most) return -9; const SB = siege(g, to); return s + (D[from] - D[to]) * .9 - .5 + (b.unit ? (D[to] <= 1 ? .5 : -.2) : 0) + (SB.need ? (n >= SB.need ? risk(g, pi, to, SB) * .8 : -n) : 0);
 }
-export function score(g, pi, card, t, skill = 1, D = pull(g, pi), P = prey(g, pi)) {
+export function score(g, pi, card, t, skill = 1, D = pull(g, pi)) {
   const p = g.players[pi], c = CARDS[card.id], k = cost(g, p, card), z = t && t.i !== undefined ? g.tiles[t.i] : null; let s = 0;
-  if (c.def) { const th = threat(g, pi, z), have = guard(z), v = worth(c.def); s = Math.min(Math.max(0, th - have), v) * 1.1 + val(z) * .3 + (z.castle === pi ? (g.players.some(q => q.alive && q.i !== pi && open(g, q.i, pi)) ? 3.5 : -2) : 0) + (D[z.i] <= 1 ? 1 : -2.5) - z.defs.length * 1.5 + (z.unit ? .8 : 0); const st = g.storms.find(q => q.to === pi && q.i === z.i); if (st) { const o = outlook(g, st), soak = c.def.ward || c.def.mirror || c.def.spellproof ? o.n : Math.min(o.n, c.def.wall || 0); if (o.hp) s += Math.min(soak, o.hp) * .7 + (o.dies && soak > o.n - o.hp ? (z.castle === pi ? 60 : o.hp * .4) : 0); } }
-  else if (c.t === 'army') { const a = c.army; s = a.str * .5 + (z.o < 0 ? val(z) + near(g, z.i).filter(i => g.tiles[i].o !== pi).length * .2 : 1.4 - D[z.i] * 1.2 - (z.unit ? 1.6 : 0)); const th = threat(g, pi, z); if (th > guard(z) + a.str) s -= a.str * .3; else if (th > guard(z)) s += val(z) * .7; if (P) s -= map(g.n).dist(z.i, P.castle) * .6; if (a.rush) { let b = 0; for (const i of near(g, z.i)) if (!locked(g, pi, g.tiles[i]) && g.tiles[i].o !== pi) b = Math.max(b, takes(g, pi, a, g.tiles[i])); s += b * .6; } if (a.siege && !P) s += .6; }
-  else if (c.settle) { s = val(z) + near(g, z.i).map(i => g.tiles[i]).filter(q => q.o < 0).sort((a, b) => !!b.land - !!a.land).slice(0, 2).reduce((n, q) => n + val(q), 0); }
-  else if (c.boost) s = z.castle === pi ? Math.min(R.king - p.king, 5) * 1.1 : 2.4 + (threat(g, pi, z) ? 1 : 0) - D[z.i] * .4;
-  else if (c.t === 'spell') { const sp = c.spell; if (sp.all) s = g.tiles.filter(q => q.o === t.p && q.unit && !locked(g, pi, q)).reduce((n, q) => n + Math.min(2, q.unit.str) * 1.0, 0); else { const w = z.defs.reduce((n, d) => n + worth(d), 0), wall = sp.pierce ? 0 : z.defs.reduce((n, d) => n + (d.wall || 0), 0), ban = z.defs.some(d => d.ward || d.mirror || d.spellproof); let n = sp.dmg + (sp.burn || 0) * (sp.turns || 0) * .7 || 0; if (sp.rust) s = w * .9; else if (ban) s = 1; else { n = Math.max(0, n - wall); const h = z.castle === z.o && !z.unit ? g.players[z.o].king : z.unit?.str || 0; s = Math.min(n, h) * .95 + (z.unit && n >= h ? 2 : 0) + (z.castle === z.o ? (n >= h ? 200 : 1.5) : 0) + (sp.scorch && n >= h ? 2 + (LV[z.land] || 0) * .5 : 0); } if (sp.drain) s += Math.min(4, R.king - p.king); } }
-  else if (c.t === 'storm') { const S = c.storm, one = (q, n) => { const w = Math.max(0, n - q.defs.reduce((m, d) => m + (d.wall || 0), 0)), h = q.unit ? q.unit.str : 0; return (q.o === pi ? -1.1 : 1) * Math.min(w, h) * (n >= S.dmg ? .72 : .8); }; s = one(z, S.dmg); if (z.castle === z.o) { const o = g.players[z.o].king; s = S.dmg >= o ? 45 : S.dmg * .75; } if (z.defs.some(d => d.ward || d.mirror || d.spellproof)) s = 1; if (S.wide) for (const i of near(g, z.i)) if (g.tiles[i].castle < 0) s += one(g.tiles[i], S.wide) + (S.wash && g.tiles[i].o >= 0 && g.tiles[i].o !== pi && !g.tiles[i].unit ? .9 : 0); if (z.unit) s += 1.5; if (S.dead && z.castle < 0) s += LV[z.land] || .8; s += k * .1; }
-  else if (card.id === 'crow') s = g.players[t.p].hand.length || g.players[t.p].handN ? 4 : -1; else if (card.id === 'tea') s = p.hand.length > 1 ? 9 : 1; else if (card.id === 'page') s = p.hand.length <= 7 ? 7 : 1;
-  else if (card.id === 'horn') s = g.tiles.filter(q => q.o === pi && q.unit).length * 1.7 - 1; else if (card.id === 'hiccup') s = g.tiles.filter(q => q.o === t.p && q.unit).length * 1.1 - .5;
-  else if (card.id === 'banish') s = z.unit.str * .5 - .5 + (near(g, z.i).some(i => g.tiles[i].o === pi) ? 1.5 : 0) + (z.land ? 1 : 0);
-  return s - k * .33 + (Math.random() - .5) * (2 / skill);
+  if (c.def || c.boost) {
+    const S = siege(g, z.i), w = c.def ? c.def.wall : z.unit ? c.boost : 0; if (S.need && w) { const can = reach(g, pi, z.i), R0 = risk(g, pi, z.i, S), sure = can >= S.need, part = !sure && z.castle === pi && S.need - can < R.gash; if (sure || part) s = (sure ? 1 : .5) * R0 * Math.min(1, w / S.need) + (w >= S.need ? 1 : 0) - Math.max(0, w - S.need) * .15; else s = -2; }
+    else if (c.boost) s = z.castle === pi ? Math.min(R.king - p.king, c.heal) * .9 : 1.4 - D[z.i] * .4; else s = (c.def.grow ? 2.4 : .4) + val(z) * .15 - (D[z.i] > 1 ? 2 : 0) - z.defs.length * 1.2;
+  } else if (c.t === 'army') { const n = c.army.str + (p.hero === 'hollow' ? 1 : 0); if (z.o >= 0 && z.o !== pi) s = strike(g, pi, z, n, 1, c.army.siege, follow(g, pi, card)); else { const S = siege(g, z.i); s = n * .55 + (z.o < 0 ? val(z) + near(g, z.i).filter(i => g.tiles[i].o !== pi).length * .2 : 1.2 - D[z.i] * 1.2 - (z.unit ? 1 : 0)) + (S.need ? (n >= S.need ? risk(g, pi, z.i, S) : -n) : 0) + (c.army.rush ? .8 : 0); } }
+  else if (c.settle) s = val(z) + near(g, z.i).map(i => g.tiles[i]).filter(q => q.o < 0 && !q.dead).sort((a, b) => !!b.land - !!a.land).slice(0, 2).reduce((n, q) => n + val(q), 0);
+  else if (c.t === 'spell' || c.t === 'storm') { const S = c.storm || c.spell; s = strike(g, pi, z, c.c, 0, 0, follow(g, pi, card)); if (S.wide) for (const i of near(g, z.i)) { const q = g.tiles[i]; if (q.castle >= 0) continue; const h = q.unit ? q.unit.str : 0, v = S.wide > guard(g, q) ? h * .8 + (S.wash && q.o >= 0 && !h ? 1 : 0) : S.wide * .25; if (h || q.defs.length || S.wash) s += q.o === pi ? -v * 1.2 : q.o < 0 ? 0 : v; } if (S.dead && z.castle < 0) s += (LV[z.land] || .8) * .8; if (S.jump) s += 1; if (S.drain) s += Math.min(S.drain, R.king - p.king) * .4; if (c.t === 'storm') s += 2.2; }
+  else if (card.id === 'crow') s = g.players[t.p].hand.length || g.players[t.p].handN ? 3 : -1; else if (card.id === 'tea') s = Math.min(...p.dice) < 11 ? 9 : 2; else if (card.id === 'page') s = p.hand.length <= 8 ? 5 : 0;
+  else if (card.id === 'horn') s = g.tiles.filter(q => q.o === pi && q.unit).length * 1.1 - 1; else if (card.id === 'hiccup') s = g.tiles.filter(q => q.o === t.p && q.unit).length * .9 - .5;
+  else if (card.id === 'banish') s = z.unit.str * .5 - .5 + (g.storms.some(q => q.to === pi && q.from === z.i) ? z.unit.str * .7 : 0) + (z.land ? 1 : 0);
+  return s - k * .24 + (Math.random() - .5) * (2 / skill);
 }
 
-export function botAct(g, pi, skill = 1) {
+export function botAct(g, pi, skill = 1, save = .3) {
   const p = g.players[pi]; if (g.phase === 'roll') return { t: 'roll' };
   if (p.fever >= R.feverMax) { const h = HEROES[p.hero]; if (h.ultTarget === 'player') { const f = g.players.filter(q => q.alive && q.i !== pi).sort((a, b) => space(g, b.i) - space(g, a.i))[0]; return { t: 'ult', tg: { p: f.i } }; } return { t: 'ult' }; }
-  const D = pull(g, pi), P = prey(g, pi); let best = null, bs = .3; const go = (s, a) => { if (s > bs) { bs = s; best = a; } };
-  for (const z of g.tiles) if (z.o === pi && z.unit) for (const [to, way] of ways(g, pi, z.i)) go(moveScore(g, pi, z.i, to, D, P) + (z.unit.fly ? 0 : way.slice(0, -1).reduce((n, i) => n + (g.tiles[i].o < 0 ? val(g.tiles[i]) : 0), 0)) + Math.random() / skill, { t: 'move', from: z.i, to });
-  for (const card of p.hand) { if (cost(g, p, card) > p.mana) continue; if (CARDS[card.id].target === 'none') go(score(g, pi, card, null, skill, D, P), { t: 'play', u: card.u }); else for (const t of targets(g, pi, card)) go(score(g, pi, card, t, skill, D, P), { t: 'play', u: card.u, tg: t }); }
+  const D = pull(g, pi); let best = null, bs = save + Math.max(0, R.lock - p.lock) * .25; const go = (s, a) => { if (s > bs) { bs = s; best = a; } };
+  for (const z of g.tiles) if (z.o === pi && z.unit) for (const [to, way] of ways(g, pi, z.i)) go(moveScore(g, pi, z.i, to, D) + (z.unit.fly ? 0 : way.slice(0, -1).reduce((n, i) => n + (g.tiles[i].o < 0 ? val(g.tiles[i]) : 0), 0)) + Math.random() / skill, { t: 'move', from: z.i, to });
+  for (const card of p.hand) { if (cost(g, p, card) > p.mana) continue; if (CARDS[card.id].target === 'none') go(score(g, pi, card, null, skill, D), { t: 'play', u: card.u }); else for (const t of targets(g, pi, card)) go(score(g, pi, card, t, skill, D), { t: 'play', u: card.u, tg: t }); }
   if (best) return best; if (p.mana >= redreamCost(p) + 2 && p.hand.length < 7) return { t: 'redream' }; return { t: 'end' };
 }

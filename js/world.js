@@ -8,7 +8,7 @@ import { UnrealBloomPass } from '../vendor/three/addons/postprocessing/UnrealBlo
 import { OutputPass } from '../vendor/three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from '../vendor/three/addons/postprocessing/ShaderPass.js';
 import { HEROES } from './data.js';
-import { map, locked } from './engine.js';
+import { map } from './engine.js';
 
 const S = 2.2; // how far apart the spaces are
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -240,9 +240,9 @@ export class World {
   /** What a storm left behind on the ground. list: [space, colour, strength] */
   scar(list) { const t = landU.uScar.value, d = t.image.data; d.fill(0); for (const [i, col, k] of list) { const c = C(col), j = this.cell[i]; d[j] = c.r * 255; d[j + 1] = c.g * 255; d[j + 2] = c.b * 255; d[j + 3] = 255 * k; } t.needsUpdate = true; }
   setOwner(i, o) { this.owner[i] = o; this.tint(i, o); }
-  /** Safe zones glow while they are shut. An enemy zone is shown from your side, your own from the strongest enemy's side. */
+  /** Every capital stands behind a glowing wall: its locked defence. */
   setWalls(v) {
-    const M = map(v.n); v.players.forEach((p, i) => { const m = this.walls[i], mine = v.tiles.filter(t => t.zone === i && t.o === i), shut = p.alive && mine.length && (i === v.me ? v.players.every(q => q.i === i || !q.alive || locked(v, q.i, mine[0])) : locked(v, v.me, mine[0])), key = shut ? mine.map(t => t.i).join() : ''; if (key === m.shown) return; m.shown = key; m.visible = !!shut; if (!shut) return; const p3 = [], uv = [], c = V(); mine.forEach(t => c.add(this.pts[t.i])); c.divideScalar(mine.length); const rad = Math.max(...mine.map(t => Math.hypot(this.pts[t.i].x - c.x, this.pts[t.i].z - c.z))) + .95, n = 56, at = k => { const a = k / n * TAU, x = c.x + Math.cos(a) * rad, z = c.z + Math.sin(a) * rad; return [x, ground(x, z), z]; };
+    const M = map(v.n); v.players.forEach((p, i) => { const m = this.walls[i], mine = [v.tiles[p.castle]], shut = p.alive, key = shut ? 'on' : '';if (key === m.shown) return; m.shown = key; m.visible = !!shut; if (!shut) return; const p3 = [], uv = [], c = V(); mine.forEach(t => c.add(this.pts[t.i])); c.divideScalar(mine.length); const rad = Math.max(...mine.map(t => Math.hypot(this.pts[t.i].x - c.x, this.pts[t.i].z - c.z))) + .95, n = 56, at = k => { const a = k / n * TAU, x = c.x + Math.cos(a) * rad, z = c.z + Math.sin(a) * rad; return [x, ground(x, z), z]; };
       for (let k = 0; k < n; k++) { const A = at(k), B = at(k + 1), h = .95; p3.push(A[0], A[1] - .1, A[2], B[0], B[1] - .1, B[2], A[0], A[1] + h, A[2], B[0], B[1] - .1, B[2], B[0], B[1] + h, B[2], A[0], A[1] + h, A[2]); uv.push(0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1); }
       const g = m.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(p3, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); });
   }
@@ -261,7 +261,7 @@ export class World {
   }
   dieQuat(d, face) { const p = d.geometry.attributes.position, i = (face - 1) * 3, a = V().fromBufferAttribute(p, i), b = V().fromBufferAttribute(p, i + 1), c = V().fromBufferAttribute(p, i + 2), m = a.clone().add(b).add(c).divideScalar(3), z = m.clone().normalize(), y = a.clone().sub(m).normalize(), x = V().crossVectors(y, z), local = new THREE.Matrix4().makeBasis(x, y, z); const w = new THREE.Matrix4().makeBasis(V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)).makeRotationFromQuaternion(this.cam.quaternion); return new THREE.Quaternion().setFromRotationMatrix(w.multiply(local.invert())); }
   async throwDice([a, b]) {
-    const cam = this.cam, z = this.look.d * .42, k0 = z * Math.tan(cam.fov * Math.PI / 360), sc = k0 * .21, at = (x, y) => V(x * k0, y * k0, -z).applyQuaternion(cam.quaternion).add(cam.position), from = at(0, -1.2), upw = V(0, 1, 0).applyQuaternion(cam.quaternion); await Promise.all(this.dice.map((d, i) => { const end = at(i ? .3 : -.3, .1), q = this.dieQuat(d, i ? b : a), ax = V(Math.random() - .5, Math.random(), Math.random() - .5).normalize(); d.visible = true; d.scale.setScalar(sc); return this.tween(1.15 + i * .12, k => { const b1 = k < .55 ? k / .55 : k < .8 ? (k - .55) / .25 : (k - .8) / .2, h = k < .55 ? (1 - b1 * b1) * 5 : k < .8 ? 4 * b1 * (1 - b1) * 1.1 : 4 * b1 * (1 - b1) * .3; d.position.lerpVectors(from, end, ease.out(Math.min(1, k * 1.15))); d.position.addScaledVector(upw, h * sc * .8); d.quaternion.copy(q); d.rotateOnWorldAxis(ax, (1 - ease.out(k)) * 22); }, ease.lin); })); clearTimeout(this.dt); this.dt = setTimeout(() => this.dice.forEach(d => { this.tween(.25, k => d.scale.setScalar(sc * (1.001 - k))).then(() => { d.visible = false; }); }), 1500 / (this.speed || 1));
+    const cam = this.cam, z = this.look.d * .42, k0 = z * Math.tan(cam.fov * Math.PI / 360), sc = k0 * .21, at = (x, y) => V(x * k0, y * k0, -z).applyQuaternion(cam.quaternion).add(cam.position), from = at(0, -1.2), upw = V(0, 1, 0).applyQuaternion(cam.quaternion); await Promise.all(this.dice.slice(0, b ? 2 : 1).map((d, i) => { const end = at(b ? (i ? .3 : -.3) : 0, .1), q = this.dieQuat(d, i ? b : a), ax = V(Math.random() - .5, Math.random(), Math.random() - .5).normalize(); d.visible = true; d.scale.setScalar(sc); return this.tween(1.15 + i * .12, k => { const b1 = k < .55 ? k / .55 : k < .8 ? (k - .55) / .25 : (k - .8) / .2, h = k < .55 ? (1 - b1 * b1) * 5 : k < .8 ? 4 * b1 * (1 - b1) * 1.1 : 4 * b1 * (1 - b1) * .3; d.position.lerpVectors(from, end, ease.out(Math.min(1, k * 1.15))); d.position.addScaledVector(upw, h * sc * .8); d.quaternion.copy(q); d.rotateOnWorldAxis(ax, (1 - ease.out(k)) * 22); }, ease.lin); })); clearTimeout(this.dt); this.dt = setTimeout(() => this.dice.forEach(d => { this.tween(.25, k => d.scale.setScalar(sc * (1.001 - k))).then(() => { d.visible = false; }); }), 1500 / (this.speed || 1));
   }
   // --- camera
   /** The part of the window the panels leave free: [left, top, right, bottom]. */

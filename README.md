@@ -10,14 +10,18 @@ A 3D card and board game for 2 to 4 players, played in the browser. You fell asl
 
 Everyone shares one big dream: a land of hills, forests, rivers and mountains that is new every game. Your king sits at its edge.
 
-1. **Roll** two 20-sided dice. The total is your mana for the turn.
-2. **Move** your armies up to 2 spaces. Free land they cross becomes yours. Enemy land is a fight, and the stronger side wins.
-3. **Play** as many cards as your mana allows. Defend cards cost 1 to 5, armies and spells cost up to 10, storms cost 11 to 18.
-4. **End your turn.**
+1. **Roll** two 20-sided dice. The total is all the mana you can spend this turn.
+2. **Answer** what is coming for you: defend it, move away, strike back or ignore it.
+3. **Play and move.** Play as many cards as the roll pays for. Armies walk 2 spaces, and free land they cross becomes yours.
+4. **End your turn.** Attacks on you land now. Mana you did not spend goes to your capital.
 
-Mountains block the way, so the passes between them matter. Armies on hills defend better. Every king has a **safe zone** that stays shut until round 4, and after that opens only to somebody who holds more land than that king. Beat a king and you take everything they held. If nobody has won when dawn comes after round 12, whoever holds the most land wakes up.
+**Attacks wait in a queue** until their victim has had a turn. An attack is worth the mana on its card, and a defence must be worth the same or more to stop it. Defences on a space add up, and so do attacks.
 
-**Storms** strike a spot you name, but only when that player's next turn ends, so they can defend it, move away or ignore it. The ground stays broken until the game ends, and the worst storms leave **dead land**: nobody can own it again, but armies can still fight on it.
+**Capitals** have walls of 5. Every turn an attack reaches them they crack by 1, and every 10 unspent mana mends or raises them by 1. What gets past the walls hurts the king, by 5 a turn at most, and whoever beats a king takes everything they held. If nobody has won when dawn comes after round 12, whoever holds the most land wakes up.
+
+**Storms** cost 11 to 18 and hit the land around the spot too. The ground stays broken until the game ends, and the worst storms leave **dead land**: nobody can own it again, but armies can still fight on it.
+
+At the end of every round everyone draws 4 cards.
 
 There are 42 cards, 4 heroes with their own powers, quests, and strange dream events from round 3.
 
@@ -35,6 +39,7 @@ You need Node.js. There is nothing to install or build.
     npm start        # then open http://localhost:4180
     npm test         # checks the rules, including thousands of bot games
     npm run balance  # win rates by seat and hero
+    node tests/playtest.mjs  # how games unfold: attacks stopped, lead changes, comebacks
 
 ## What is inside
 
