@@ -56,3 +56,11 @@ You need Node.js. There is nothing to install or build.
 ## Credits
 
 Uses [three.js](https://threejs.org) and [PeerJS](https://peerjs.com) (both MIT), and the Grenze fonts (SIL Open Font License). All characters, models and card art were made for this game.
+
+## Tutorial
+
+New players can press **Tutorial** on the first screen. It is a real game against a bot, with a coach who points at what to do. You can play each step yourself or let the coach play it for you. The lesson lives in `js/lesson.js`.
+
+## Sound
+
+Every song and effect was made with code in this repository, so there is nothing to license. `sound/synth.mjs` holds the instruments, `sound/music.mjs` the seven pieces (each in two versions) and two endings, `sound/effects.mjs` the 91 effect recordings, and `sound/encode.mjs` turns them into mp3 files. The music follows the game: calm, under attack, the last rounds. Music and sounds can be switched off separately in the menu.
