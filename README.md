@@ -4,7 +4,7 @@ A 3D card and board game for 2 to 4 players, played in the browser. You fell asl
 
 **Play it:** https://bobby001za.github.io/Feverfall/
 
-![Feverfall](banner.jpg)
+[![Feverfall: click to play](banner.jpg)](https://bobby001za.github.io/Feverfall/)
 
 ## How it plays
 
