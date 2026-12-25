@@ -490,3 +490,86 @@ def cage():
     m = Model('cage'); m.lathe('goldd', [(.42, 0), (.44, .05)], seg=16); m.lathe('goldd', [(.42, .95), (.3, 1.12), (.05, 1.25)], seg=16)
     for a in range(0, 360, 36): m.tube('gold', [polar(.4, a, .04), polar(.4, a, .97)], .02, seg=5)
     return m
+# ---- the dream under the board: things that should not be there
+@model
+def hand():
+    """A giant skeleton hand that holds the board from below. Palm at the origin, fingers curl over towards -Y."""
+    m = Model('hand'); m.tube('boned', [(0, .5, -3.6), (0, .35, -2.0), (0, .2, -1.0)], [.34, .24, .32]); m.tube('boned', [(.36, .55, -3.6), (.3, .4, -2.0), (.2, .25, -1.0)], [.24, .17, .22]); m.rock('bone', (0, .15, -.62), (.62, .26, .5), wob=.22)
+    for i, (x, l, sp) in enumerate(((-.5, .86, -.34), (-.18, 1.05, -.1), (.16, 1.0, .12), (.48, .8, .36))):
+        a, b, c, d = (x, .12, -.3), (x + sp * .7, .02, .42 * l), (x + sp, -.42, .62 * l), (x + sp * 1.05, -.86, .2 * l)
+        for p, q, r in ((a, b, .12), (b, c, .1), (c, d, .085)): m.tube('bone', [p, tuple((p[k] + q[k]) / 2 for k in range(3)), q], [r, r * .66, r]); m.ball('boned', q, r * 1.25, u=10, v=8)
+        m.cyl('dead', d, .07, 0, .26, 8, (170, 0, 0))
+    a, b, c = (.6, .05, -.7), (1.0, -.22, -.2), (.92, -.62, .06)
+    for p, q, r in ((a, b, .12), (b, c, .09)): m.tube('bone', [p, tuple((p[k] + q[k]) / 2 for k in range(3)), q], [r, r * .66, r]); m.ball('boned', q, r * 1.25, u=10, v=8)
+    return m
+@model
+def eyestalk():
+    m = Model('eyestalk')
+    for x, y, h, r, bend in ((0, 0, 1.15, .24, .16), (.34, .1, .68, .15, .2), (-.3, -.06, .5, .13, -.2)):
+        t = (x + bend, y - .1, h); m.tube('redd', [(x, y, -.05), (x - bend * .5, y, h * .5), t], [.09, .05, .07]); m.ball('bone', t, r); m.ball('g_red', (t[0], t[1] - r * .72, t[2]), (r * .5, r * .36, r * .5)); m.ball('ink', (t[0], t[1] - r * .99, t[2]), (r * .13, r * .12, r * .4), u=8, v=8)
+        for a in range(0, 360, 60): m.tube('redd', [polar(.06, a, .0), polar(.24, a + 20, -.02)], [.05, .01], loc=(x, y, .02))
+    return m
+@model
+def candles():
+    m = Model('candles')
+    for x, y, h, r in ((0, 0, .5, .1), (.2, .05, .32, .085), (-.17, .08, .24, .09), (.06, -.17, .16, .08)): m.cyl('bone', (x, y, 0), r * 1.25, r, h, 10, bev=.02); m.ball('boned', (x + r * .7, y - r * .5, h * .7), (.03, .03, .09), u=8, v=6); m.lathe('g_yellow', [(0, h), (.035, h + .05), (.0, h + .17)], (x, y, 0), 8)
+    m.lathe('boned', [(.36, 0), (.3, .03), (0, .04)], (0, 0, 0), 14, wave=.15, waves=5); return m
+@model
+def ribs():
+    m = Model('ribs'); m.tube('boned', [(0, 1.0, .1), (0, 0, .2), (0, -1.0, .06)], [.09, .13, .08])
+    for i in range(5):
+        y = .8 - i * .4; k = 1 - abs(i - 1.6) * .14
+        for s in (-1, 1): m.tube('bone', [(0, y, .18), (s * .52 * k, y - .04, .42 * k), (s * .62 * k, y - .12, .95 * k), (s * .2 * k, y - .2, 1.36 * k)], [.085, .075, .06, .015])
+    return m
+@model
+def monolith():
+    m = Model('monolith'); m.box('stoned', (0, 0, .85), (.5, .34, 1.8), (0, 5, 0), .05, .62); m.box('greyd', (.02, 0, .08), (.74, .56, .2), bev=.05)
+    for z, w in ((.55, .2), (.86, .13), (1.14, .17)): m.box('g_red', (.05 + (z - .85) * .09, -.17 + (z - .5) * .05, z), (w, .03, .045), (0, 5, 0), 0); m.box('g_red', (.05 + (z - .85) * .09, -.17 + (z - .5) * .05, z), (.045, .03, w * 1.2), (0, 5, 0), 0)
+    return m
+@model
+def skulls():
+    m = Model('skulls')
+    for x, y, z, r, a in ((0, 0, .16, .19, 0), (.32, .05, .14, .16, 24), (-.3, .02, .14, .17, -28), (.04, .1, .43, .17, 9)):
+        m.at((x, y, z), (0, 0, a)); m.ball('bone', (0, 0, 0), (r, r * 1.05, r * .92)); m.box('boned', (0, -r * .55, -r * .72), (r * .9, r * .7, r * .5), bev=.02)
+        for s in (-1, 1): m.ball('ink', (s * r * .38, -r * .9, 0), (r * .26, r * .2, r * .3), u=8, v=6)
+    m.at(); return m
+@model
+def moonface():
+    """The moon, asleep. Its lids are their own part so it can wake up."""
+    m = Model('moonface'); m.rock('greyl', (0, 0, 0), 1, wob=.07, det=5)
+    for x, y, z, r in ((-.62, -.68, .42, .15), (.66, -.62, -.42, .19), (.1, -.86, .62, .1), (-.55, -.7, -.52, .11), (.72, -.6, .3, .08), (-.2, -.9, -.72 + .3, .05), (.4, -.8, .6, .07)): m.lathe('grey', [(r, -.02), (r * 1.12, .035), (r * .86, .05), (r * .7, .0), (0, -.02)], (x * .94, y * .94, z * .94), 16, (90 + math.degrees(math.asin(max(-1, min(1, z)))) * -1, 0, math.degrees(math.atan2(x, -y))))
+    m.tube('greyl', [(0, -.93, .34), (-.03, -1.08, .1), (0, -1.2, -.08), (.0, -1.02, -.17)], [.07, .09, .12, .06], seg=12); m.ball('greyl', (-.08, -1.03, -.1), .065); m.ball('greyl', (.08, -1.03, -.1), .065)
+    m.tube('grey', [(-.26, -.93, -.42), (-.1, -1.03, -.37), (0, -1.03, -.39), (.1, -1.03, -.37), (.26, -.93, -.42)], [.012, .055, .045, .055, .012], seg=10); m.tube('grey', [(-.24, -.93, -.43), (0, -1.01, -.5), (.24, -.93, -.43)], [.012, .07, .012], seg=10)
+    for s in (-1, 1):
+        m.tube('greyl', [(s * .14, -.98, .3), (s * .36, -.97, .42), (s * .62, -.79, .34)], [.05, .06, .03], seg=10); m.ball('g_red', (s * .37, -.86, .14), (.16, .12, .1)); m.ball('ink', (s * .37, -.975, .14), (.03, .02, .085), u=8, v=8); m.ball('greyl', (s * .46, -.8, -.2), (.2, .13, .14))
+    m.part('lids')
+    for s in (-1, 1): m.ball('grey', (s * .37, -.875, .14), (.185, .14, .125), u=20, v=14); m.tube('ink', [(s * .2, -.97, .13), (s * .37, -1.02, .07), (s * .54, -.93, .13)], [.006, .016, .006], seg=6)
+    return m
+@model
+def colossus():
+    """A stone giant asleep under the world, dead trees growing out of its head."""
+    m = Model('colossus'); m.rock('greyd', (0, .5, -1.5), (2.5, 1.2, 1.5), wob=.5, det=4); m.rock('greyd', (0, 0, .2), (.92, .85, 1.25), wob=.28, det=4); m.rock('grey', (0, -.52, .62), (.78, .32, .2), wob=.3, det=3)
+    m.rock('grey', (0, -.8, .18), (.17, .24, .42), wob=.3, det=3)
+    for s in (-1, 1): m.rock('grey', (s * .48, -.55, .02), (.26, .26, .2), wob=.3, det=3); m.rock('greyd', (s * 1.95, .3, -.75), (.95, .8, .75), wob=.5, det=3)
+    for i in range(17):
+        x = -.72 + i * .09; l = 1.25 - abs(x) * .9 + m.rnd.uniform(-.15, .2); y = -.62 + abs(x) * .32; m.tube('greyd' if i % 2 else 'dead', [(x, y, -.2), (x * 1.08, y - .14, -.2 - l * .5), (x * .9 + m.rnd.uniform(-.08, .08), y - .03, -.2 - l)], [.1, .085, .012], seg=7)
+    m.tube('greyd', [(-.42, -.66, -.17), (0, -.92, -.1), (.42, -.66, -.17)], [.05, .15, .05], seg=9)
+    for s in (-1, 1):
+        P = lambda *p: [(s * a, b, c) for a, b, c in p]
+        m.tube('dead', P((.45, 0, 1.2), (.85, .05, 1.75), (1.35, 0, 2.05), (1.5, -.05, 2.8)), [.2, .15, .1, .015]); m.tube('dead', P((.85, .05, 1.75), (.75, 0, 2.3), (.95, 0, 2.75)), [.11, .07, .01]); m.tube('dead', P((1.3, 0, 2.02), (1.9, 0, 2.1), (2.15, 0, 2.55)), [.09, .06, .01]); m.tube('dead', P((1.62, 0, 2.06), (1.95, -.05, 1.8), (2.3, 0, 1.85)), [.05, .035, .008]); m.tube('dead', P((.78, 0, 2.2), (.5, 0, 2.5), (.45, 0, 2.85)), [.05, .035, .008])
+        m.ball('g_cyan', (s * .35, -.66, .36), (.17, .13, .085)); m.ball('ink', (s * .35, -.785, .36), (.028, .02, .075), u=8, v=8)
+    m.part('lids')
+    for s in (-1, 1): m.ball('greyd', (s * .35, -.67, .365), (.2, .155, .11), u=16, v=12); m.tube('ink', [(s * .18, -.77, .35), (s * .35, -.83, .3), (s * .52, -.76, .35)], [.006, .018, .006], seg=6)
+    return m
+
+# ---- little homes on the hills
+@model
+def mound():
+    m = Model('mound'); m.lathe('leaf', [(.78, 0), (.8, .3), (.72, .75), (.5, 1.12), (.22, 1.3), (0, 1.34)], seg=22, wave=.03, waves=9); m.lathe('leafd', [(.9, -.02), (.86, .1), (.78, .16)], seg=22, wave=.08, waves=11)
+    m.arch('barkd', (0, -.74, 0), .3, .46, .16); m.arch('g_window', (0, -.8, .02), .2, .36, .08)
+    for x, z in ((-.42, .62), (.42, .62), (.1, .98)): y = -(.8 - z * .16) * (1 - abs(x) * .42); m.ball('barkd', (x, y, z), (.12, .08, .13)); m.ball('g_window', (x, y - .05, z), (.08, .06, .09))
+    m.cyl('greyd', (.3, .1, 1.05), .08, .07, .4, 8); return m
+@model
+def hut():
+    m = Model('hut'); m.box('warm', (0, 0, .28), (.8, .62, .56), bev=.03); m.box('barkd', (0, -.33, .2), (.18, .04, .38), bev=.01); m.box('g_window', (.25, -.32, .34), (.15, .03, .15), bev=.01); m.box('g_window', (-.25, -.32, .34), (.15, .03, .15), bev=.01)
+    m.prism('blued', [(-.52, .5), (.52, .5), (0, 1.02)], .8, (0, 0, 0)); m.box('greyd', (.24, .1, .92), (.13, .13, .36), bev=.02); return m

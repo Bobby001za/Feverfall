@@ -1,11 +1,11 @@
 """Paints every card and hero portrait. Usage: blender -b -P cards.py -- OUTDIR part/parts [names]"""
 import bpy, sys, os, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import models, toon; from kit import srgb, PAL; from toon import N
+import models, look; from kit import srgb, PAL; from look import N
 from mathutils import Matrix
 a = sys.argv[sys.argv.index('--') + 1:]; OUT = a[0]; part, parts = map(int, a[1].split('/')); only = a[2:]
 # sky: (deep, mid, light) nebula colours
-SKY = dict(violet=('0d0630', '4a1fc0', 'a06bff'), magenta=('12052e', '6a1690', 'ff4fa8'), blue=('050a2a', '123c9c', '53c8ff'), teal=('031a24', '0c6a68', '6dffc8'), red=('1c0414', '8c1230', 'ff6a3a'), sunset=('3a0f4a', 'e2502c', 'ffc24a'), green=('06160f', '1f6a30', 'b4ff5a'), gold=('241038', 'a0561c', 'ffe07a'))
+SKY = dict(violet=('04030f', '2a1a90', '8a6cff'), magenta=('07020f', '4a1078', 'e05ac8'), blue=('02040f', '123090', '6ab0ff'), teal=('02080f', '0c3a68', '5ad0e0'), red=('0a0208', '5a0a24', 'ff5a3a'), sunset=('0a0410', '5a1c38', 'ff9a4a'), green=('02080a', '123a4a', '7ae0a0'), gold=('08050f', '3a2050', 'ffc87a'))
 # prop: (model, x, y, turn, scale, z=0, tilt=(x, y))
 C = dict(
  inferno=dict(s='red', g='nightl', p=[('inferno', 0, 0, 12, 1.35), ('deadtree', -1.6, 2.5, 0, 1.1), ('deadtree', 1.7, 2.8, 60, 1.2), ('skeleton', 1.05, -.6, -70, .55), ('skeleton', -1.0, -.5, 60, .5)], l=[(0, 2.2, 2.4, 'g_flame')]),
@@ -64,7 +64,7 @@ def sky(cols, seed):
         n = N(t, 'ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.7; n.inputs['Detail'].default_value = 5; n.inputs['Distortion'].default_value = 1.1; t.links.new(mp.outputs[0], n.inputs[0])
         d, m, l = [srgb(c) for c in cols]; mix = lambda a, b, k: tuple(a[i] * (1 - k) + b[i] * k for i in range(4))
         # painted bands instead of a smooth blur
-        r = ramp(t, n.outputs[0], [(.0, d), (.40, mix(d, m, .35)), (.47, mix(d, m, .75)), (.54, m), (.60, mix(m, l, .35)), (.67, mix(m, l, .75))], 'CONSTANT'); r2 = ramp(t, n.outputs[0], [(.3, d), (.55, m), (.75, l)])
+        r = ramp(t, n.outputs[0], [(.3, d), (.5, mix(d, m, .6)), (.6, m), (.78, mix(m, l, .7))]); r2 = ramp(t, n.outputs[0], [(.3, d), (.55, m), (.75, l)])
         mx = N(t, 'ShaderNodeMix', data_type='RGBA'); mx.inputs[0].default_value = .45; t.links.new(r.outputs[0], mx.inputs[6]); t.links.new(r2.outputs[0], mx.inputs[7])
         e = N(t, 'ShaderNodeEmission'); t.links.new(mx.outputs[2], e.inputs[0]); t.links.new(e.outputs[0], o.inputs[0])
     return emat(f)
@@ -80,32 +80,33 @@ def flat(c, k=1):
 def noshadow(o): o.visible_shadow = False; return o
 for i, (name, c) in enumerate(C.items()):
     if (only and name not in only) or i % parts != part: continue
-    s = toon.setup(540, 630, 24); bpy.data.objects['key'].rotation_euler = (math.radians(66), 0, math.radians(-30)); bpy.data.lights['key'].energy = 4.2; rnd = random.Random(name); cols = SKY[c['s']]
+    s = look.setup(540, 630, 32); bpy.data.objects['key'].rotation_euler = (math.radians(58), 0, math.radians(-34)); bpy.data.lights['key'].energy = 5.2; rnd = random.Random(name); cols = SKY[c['s']]
     noshadow(plane(s, sky(cols, rnd.random() * 9), (0, 16, 3.2), (15, 16)))
     for _ in range(34): k = rnd.choice((.02, .03, .045)); bpy.ops.mesh.primitive_circle_add(vertices=6, radius=k, fill_type='NGON', location=(rnd.uniform(-4.5, 4.5), 15.5, rnd.uniform(1.2, 9)), rotation=(math.pi / 2, 0, 0)); bpy.context.object.data.materials.append(flat('fff6d8'))
     if 'm' in c:
         mx, mz = c['m'][:2]; r = c['m'][2] if len(c['m']) > 2 else .55; D = 2.1; X, Z = mx * D, 1.2 + (mz - 1.2) * D
         noshadow(plane(s, glow({'sunset': 'g_yellow', 'red': 'g_flame', 'blue': 'g_cyan', 'teal': 'g_cyan', 'green': 'g_green'}.get(c['s'], 'g_white'), .75), (X, 15, Z), (r * D * 4.4,) * 2))
-        for rr, col, dx in ((r * D, 'fff6d8', 0),): bpy.ops.mesh.primitive_circle_add(vertices=48, radius=rr, fill_type='NGON', location=(X, 14.9, Z), rotation=(math.pi / 2, 0, 0)); bpy.context.object.data.materials.append(flat(col))
-        for _ in range(6): an, q = rnd.uniform(0, 6.28), rnd.uniform(.1, .7); w = r * D * rnd.uniform(.08, .2); bpy.ops.mesh.primitive_circle_add(vertices=20, radius=w, fill_type='NGON', location=(X + math.cos(an) * q * r * D, 14.85, Z + math.sin(an) * q * r * D), rotation=(math.pi / 2, 0, 0)); bpy.context.object.data.materials.append(flat('dccfe8'))
+        for rr, col, dx in ((r * D, 'fff6d8', 0),): bpy.ops.mesh.primitive_circle_add(vertices=48, radius=rr, fill_type='NGON', location=(X, 14.9, Z), rotation=(math.pi / 2, 0, 0)); bpy.data.objects.remove(bpy.context.object)
+        f = models.R['moonface']().build(toon=look.mat); f.scale = (r * D * 1.05,) * 3; f.location = (X, 14, Z); f.rotation_euler = (0, math.radians(-8), math.radians(14))
+        for o in f.children: noshadow(o)
     for y, z, col, sx in ((9, -1.0, cols[1], 7), (6.2, -.95, cols[0], 5.5)):  # far hills
         for k in range(4): bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=((k - 1.5) * 2.7 + rnd.uniform(-.6, .6), y, z), segments=32); o = bpy.context.object; o.scale = (2.4, .4, rnd.uniform(1.2, 2.1)); o.data.materials.append(flat(cols[1] if col == cols[1] else cols[0], .55 if col == cols[1] else 1)); noshadow(o)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, .8, -3.0), segments=64, ring_count=32); o = bpy.context.object; o.scale = (7, 4.6, 3.0); bpy.ops.object.shade_smooth(); gcol = 'greyd' if c['g'] == 'rock' else c['g']; o.data.materials.append(toon.toon(gcol))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, .8, -3.0), segments=64, ring_count=32); o = bpy.context.object; o.scale = (7, 4.6, 3.0); bpy.ops.object.shade_smooth(); gcol = 'greyd' if c['g'] == 'rock' else c['g']; o.data.materials.append(look.mat(gcol))
     g = models.Model('tufts')
     for _ in range(46):
         x, y = rnd.uniform(-2.2, 2.2), rnd.uniform(-2.2, 1.6); z = -3 + 3 * math.sqrt(max(0, 1 - (x / 7) ** 2 - ((y - .8) / 4.6) ** 2))
         if gcol in ('teal', 'tealD', 'moss', 'mossd', 'hay', 'leafr'): [g.tube(gcol, [(x + d, y, z - .03), (x + d * 1.8, y, z + rnd.uniform(.1, .2))], [.022, .003], seg=5, n=2) for d in (-.03, 0, .03)]
         elif rnd.random() < .5: g.rock(gcol, (x, y, z), rnd.uniform(.03, .1))
-    g.build(outline=.008, toon=toon.toon)
+    g.build(toon=look.mat)
     for p in c['p']:
         n, x, y, turn, k = p[:5]; z = p[5] if len(p) > 5 else 0; tilt = p[6] if len(p) > 6 else (0, 0); gz = -3 + 3 * math.sqrt(max(0, 1 - (x / 7) ** 2 - ((y - .8) / 4.6) ** 2)) if abs(y - .8) < 4.6 else -.5
-        r = models.R[n]().build(outline=.02 / max(k, .3) ** .6, toon=toon.toon); r.scale = (k,) * 3; r.location = (x, y, max(gz, -.6) + z); r.rotation_euler = (math.radians(tilt[0]), math.radians(tilt[1]), math.radians(turn))
+        r = models.R[n]().build(toon=look.mat); r.scale = (k,) * 3; r.location = (x, y, max(gz, -.6) + z); r.rotation_euler = (math.radians(tilt[0]), math.radians(tilt[1]), math.radians(turn))
     for x, z, r, col in c.get('l', []): noshadow(plane(s, glow(col, .8), (x, 1.5, z), (r * 2, r * 2))); noshadow(plane(s, glow(col, .22), (x, -1.4, z), (r * 1.5, r * 1.5)))
     if 'bub' in c:
         x, z, r = c['bub']
         def f(t, o):
             lw = N(t, 'ShaderNodeLayerWeight'); lw.inputs[0].default_value = .35; q = ramp(t, lw.outputs[1], [(.0, (.05,) * 4), (.35, (.16,) * 4), (.62, (.55,) * 4), (.86, (1,) * 4)], 'CONSTANT'); e = N(t, 'ShaderNodeEmission'); e.inputs[0].default_value = srgb(PAL['g_cyan']); tr = N(t, 'ShaderNodeBsdfTransparent'); mx = N(t, 'ShaderNodeMixShader'); t.links.new(q.outputs[0], mx.inputs[0]); t.links.new(tr.outputs[0], mx.inputs[1]); t.links.new(e.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0])
         m = emat(f); m.surface_render_method = 'BLENDED'; bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=(x, .3, z), segments=48, ring_count=24); bpy.ops.object.shade_smooth(); bpy.context.object.data.materials.append(m); noshadow(bpy.context.object)
-    for _ in range(22 if 'dots' in c else 8): col = c.get('dots', 'g_white'); bpy.ops.mesh.primitive_uv_sphere_add(radius=rnd.uniform(.012, .045 if 'dots' in c else .02), location=(rnd.uniform(-1.5, 1.5), rnd.uniform(-1.2, .8), rnd.uniform(.3, 2.8)), segments=8, ring_count=6); bpy.context.object.data.materials.append(toon.toon(col)); noshadow(bpy.context.object)
-    toon.camera(s, (0, -7.4, 1.45), (0, 0, 1.22), lens=78)
-    s.render.image_settings.file_format = 'WEBP'; s.render.image_settings.quality = 84; s.render.filepath = os.path.join(OUT, name + '.webp'); bpy.ops.render.render(write_still=True); print('CARD', name, flush=True)
+    for _ in range(22 if 'dots' in c else 8): col = c.get('dots', 'g_white'); bpy.ops.mesh.primitive_uv_sphere_add(radius=rnd.uniform(.012, .045 if 'dots' in c else .02), location=(rnd.uniform(-1.5, 1.5), rnd.uniform(-1.2, .8), rnd.uniform(.3, 2.8)), segments=8, ring_count=6); bpy.context.object.data.materials.append(look.mat(col)); noshadow(bpy.context.object)
+    look.camera(s, (0, -7.4, 1.45), (0, 0, 1.22), lens=78)
+    s.render.image_settings.file_format = 'PNG'; s.render.filepath = os.path.join(OUT, name + '.png'); bpy.ops.render.render(write_still=True); print('CARD', name, flush=True)

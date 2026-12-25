@@ -8,11 +8,14 @@ A 3D card and board game for 2 to 4 players, played in the browser. You fell asl
 
 ## How it plays
 
-1. **Roll** two 20-sided dice. The total is your mana for the turn.
-2. **Play** as many cards as your mana allows. Defend cards cost 1 to 5, armies and spells cost up to 10.
-3. **End your turn.** Armies you sent strike at the start of your next turn, so everyone gets a chance to defend.
+Everyone shares one big dream: a land of hills, forests, rivers and mountains that is new every game. Your king sits at its edge.
 
-Knock down every other Keep to win. A Keep is safe until one of its owner's lands (Farm, War Camp or Moonwell) has fallen.
+1. **Roll** two 20-sided dice. The total is your mana for the turn.
+2. **Move** your armies up to 2 spaces. Free land they cross becomes yours. Enemy land is a fight, and the stronger side wins.
+3. **Play** as many cards as your mana allows. Defend cards cost 1 to 5, armies and spells cost up to 10.
+4. **End your turn.**
+
+Mountains block the way, so the passes between them matter. Armies on hills defend better. Every king has a **safe zone** that stays shut until round 4, and after that opens only to somebody who holds more land than that king. Beat a king and you take everything they held. If nobody has won when dawn comes after round 12, whoever holds the most land wakes up.
 
 There are 36 cards, 4 heroes with their own powers, quests, and strange dream events from round 3.
 

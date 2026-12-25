@@ -1,5 +1,5 @@
 // Online play without a server: browsers talk to each other directly. PeerJS only introduces them.
-const PRE = 'feverfall-v1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const PRE = 'feverfall-v2-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => ABC[b % ABC.length]).join('');
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 let lib; const load = () => lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => ok(window.Peer); s.onerror = () => { lib = null; no(new Error('load')); }; document.head.append(s); });
