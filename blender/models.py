@@ -350,6 +350,56 @@ def keep_moon():
     for a in (-.28, .28): m.ball('g_cyan', (a * 1.55, -.62, .82), .07)
     m.tube('bark', [(.1, .3, 4.6), (.1, .3, 5.1)], .02); m.part('flag', (.1, .3, 4.95)).prism('teal', [(0, -.14), (0, .14), (.55, 0)], .03, (.12, .3, 4.95)); return m
 
+# ------------------------------------------------------------------ strongholds
+@model
+def watchtower():
+    m = Model('watchtower'); m.rock('greyd', (0, 0, .04), (.62, .56, .16), wob=.2)
+    for sx in (-1, 1):
+        for sy in (-1, 1): m.tube('bark', [(sx * .42, sy * .38, .02), (sx * .27, sy * .25, 1.5)], .055); m.ball('greyd', (sx * .43, sy * .39, .08), .1)
+    for z, k in ((.35, .385), (.95, .325)):
+        for sx in (-1, 1): m.box('barkd', (0, sx * k * .92, z), (k * 2, .05, .08)); m.box('barkd', (sx * k, 0, z), (.05, k * 1.8, .08))
+    m.tube('barkd', [(-.36, -.36, .4), (.3, -.31, .95)], .03); m.tube('barkd', [(.36, -.36, .4), (-.3, -.31, .95)], .03)
+    for z in range(7): m.box('hay', (0, -.45 + z * .02, .15 + z * .19), (.2, .04, .035))
+    m.box('barkd', (0, 0, 1.5), (.92, .84, .09)); m.box('bark', (0, .02, 1.86), (.72, .62, .66), bev=.05)
+    for i in range(5): m.box('barkd', (-.28 + i * .14, -.3, 1.86), (.015, .02, .62), bev=.004)
+    for sx in (-1, 1): m.ball('white', (sx * .17, -.33, 1.93), (.15, .07, .16)); m.ball('ink', (sx * .15, -.395, 1.92), (.06, .03, .075)); m.tube('ink', [(sx * .3, -.36, 2.12), (sx * .06, -.38, 2.08)], .025)
+    m.arch('g_window', (.365, 0, 1.75), .1, .3, .04, (0, 0, 90))
+    for i in range(9): m.box('stonel' if i % 2 else 'stone', (-.4 + i * .1, -.42, 1.62), (.075, .04, .2 + (i % 3) * .03), bev=.012)
+    m.lathe('redd', [(.66, 2.16), (.6, 2.22), (.3, 2.6), (.09, 2.95), (0, 3.05)], seg=4, rot=(0, 0, 45)); m.lathe('red', [(.69, 2.13), (.69, 2.2), (.6, 2.24)], seg=4, rot=(0, 0, 45)); m.ball('gold', (0, 0, 3.07), .06)
+    m.part('flag', (0, 0, 3.1)).tube('bark', [(0, 0, 3.0), (0, 0, 3.5)], .02); m.prism('gold', [(0, -.13), (0, .13), (.46, 0)], .03, (.02, 0, 3.34)); return m
+
+@model
+def stronghold():
+    m = Model('stronghold'); m.lathe('stoned', [(1.12, 0), (1.08, .14), (1.0, .2)], seg=20); m.box('stone', (0, 0, .72), (1.3, 1.2, 1.2), bev=.06)
+    for i in range(26): sd = i % 2; m.box('stonel' if i % 3 else 'stoned', (m.rnd.uniform(-.55, .55), -.61, m.rnd.uniform(.3, 1.2)) if sd else (.66, m.rnd.uniform(-.5, .5), m.rnd.uniform(.3, 1.2)), (.19, .05, .09) if sd else (.05, .19, .09), bev=.015)
+    for i in range(5):
+        for y in (-.58, .58): m.box('stonel', (-.5 + i * .25, y, 1.4), (.15, .13, .18), bev=.03)
+    for i in range(3):
+        for x in (-.62, .62): m.box('stonel', (x, -.28 + i * .28, 1.4), (.13, .15, .18), bev=.03)
+    for x in (-1, 1):
+        for y in (-1, 1): m.lathe('stone', [(.29, 0), (.25, .16), (.23, 1.45), (.31, 1.6), (.31, 1.72)], (x * .68, y * .62, 0), 14); m.bricks('stonel', .235, .25, 1.35, 9, loc=(x * .68, y * .62, 0), w=.13); m.crenel('stonel', .26, 1.78, 6, (.1, .1, .13), (x * .68, y * .62, 0))
+    # his face: a gate for a mouth, and he is not amused
+    m.arch('stonel', (0, -.62, .14), .3, .56, .12); m.arch('ink', (0, -.68, .14), .23, .47, .06)
+    for i in range(4): m.box('steeld', (-.15 + i * .1, -.72, .36), (.025, .025, .44), bev=.006)
+    for sx in (-1, 1): m.ball('g_yellow', (sx * .24, -.62, .98), (.11, .06, .1)); m.ball('ink', (sx * .21, -.68, .96), (.045, .025, .055)); m.box('stoned', (sx * .24, -.67, 1.1), (.32, .12, .1), (0, sx * -18, 0), .03)
+    m.lathe('stone', [(.4, 1.3), (.36, 1.4), (.35, 2.1), (.46, 2.24), (.46, 2.36)], (0, .12, 0), 16); m.bricks('stonel', .355, 1.5, 2.05, 12, loc=(0, .12, 0)); m.crenel('stonel', .4, 2.42, 8, loc=(0, .12, 0)); m.arch('g_window', (0, -.235, 1.62), .08, .3, .08)
+    m.tube('bark', [(0, .12, 2.3), (0, .12, 3.15)], .03); m.part('flag', (0, .12, 2.95)).prism('red', [(0, -.2), (0, .2), (.62, .1), (.45, 0), (.62, -.1)], .03, (.02, .12, 2.92)); return m
+
+@model
+def citadel():
+    m = Model('citadel'); m.rock('nightl', (0, 0, .06), (1.2, 1.1, .24), wob=.18); m.lathe('night', [(.92, 0), (.84, .3), (.78, .9), (.86, 1.08)], seg=8, wave=.05, waves=8)
+    m.bricks('nightl', .82, .3, .95, 20, w=.24)
+    for i in range(8): x, y, _ = polar(.84, i * 45 + 22); m.cyl('bone', (x, y, 1.22), .085, .0, .36, 8, (0, 0, 0)) # teeth along the wall
+    m.arch('purpled', (0, -.84, .1), .42, .72, .16); m.arch('ink', (0, -.93, .1), .35, .62, .06); m.arch('g_violet', (0, -.955, .14), .2, .4, .03)
+    for i in range(5): m.cyl('bone', (-.24 + i * .12, -.98, .6 - abs(i - 2) * .05), .0, .05, .2, 8); m.cyl('bone', (-.24 + i * .12, -.98, .18), .05, .0, .16, 8)
+    for sx in (-1, 1): m.ball('g_violet', (sx * .34, -.78, .9), (.1, .06, .08)); m.box('night', (sx * .34, -.84, 1.0), (.28, .1, .08), (0, sx * -22, 0), .02)
+    cone_tower(m, 0, .1, .4, 2.3, 'night', 'purpled', 1.35, 0, False, 'nightl')
+    for sx in (-1, 1): cone_tower(m, sx * .66, .22, .24, 1.75, 'night', 'purpled', .95, 0, False, 'nightl'); m.arch('g_violet', (sx * .66, -.03, 1.15), .05, .22, .06)
+    cone_tower(m, 0, .66, .22, 1.6, 'night', 'purpled', .8, 0, False, 'nightl')
+    for z in (1.35, 1.8): m.arch('g_violet', (0, -.3, z), .08, .3, .08)
+    for a in (-1, 1): m.tube('bone', [(a * .3, 0, 2.25), (a * .72, -.05, 2.45), (a * .82, -.05, 2.95)], [.09, .07, .01]) # horns
+    m.part('float', (0, .1, 4.05)).ball('g_violet', (0, .1, 4.0), .13); return m
+
 @model
 def keep_root():
     m = Model('keep_root'); m.lathe('bark', [(1.0, 0), (.72, .3), (.6, .9), (.66, 1.5), (.95, 2.0)], seg=16, wave=.16, waves=5)

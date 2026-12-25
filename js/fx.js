@@ -3,8 +3,8 @@ import { World, THREE, V, make, setMat, ease } from './world.js';
 import { CARDS, HEROES, EVENTS } from './data.js';
 import { near } from './engine.js'; import { sfx } from './audio.js';
 const TAU = Math.PI * 2, R = (a = 1, b = 0) => b + Math.random() * (a - b), wait = (w, s) => w.tween(s, () => {});
-const DEFMODEL = { inferno: 'inferno', frostbell: 'frostbell', wall: 'wall', bramble: 'bramble', guard: 'guard', gargoyle: 'gargoyle', golem: 'golem', mirror: 'mirror', scarecrow: 'scarecrow', oath: 'wall', kitetree: 'kitetree', harpoon: 'harpoon', lantern: 'lantern', vacuum: 'vacuum', frog: 'frog', raincloud: 'raincloud', banana: 'banana', mousetrap: 'mousetrap', cat: 'cat', rod: 'rod' };
-const DEFSIZE = { wall: .6, bramble: .62, golem: .62, inferno: .72, frostbell: .66, mirror: .66, oath: .6, kitetree: .62, rod: .6, frog: .62, mousetrap: .66, banana: .66, lantern: .66, raincloud: .64 };
+const DEFMODEL = { inferno: 'inferno', frostbell: 'frostbell', wall: 'wall', bramble: 'bramble', guard: 'guard', gargoyle: 'gargoyle', golem: 'golem', mirror: 'mirror', scarecrow: 'scarecrow', oath: 'wall', kitetree: 'kitetree', harpoon: 'harpoon', lantern: 'lantern', vacuum: 'vacuum', frog: 'frog', raincloud: 'raincloud', banana: 'banana', mousetrap: 'mousetrap', cat: 'cat', rod: 'rod', watchtower: 'watchtower', stronghold: 'stronghold', citadel: 'citadel' };
+const DEFSIZE = { wall: .6, bramble: .62, golem: .62, inferno: .72, frostbell: .66, mirror: .66, oath: .6, kitetree: .62, rod: .6, frog: .62, mousetrap: .66, banana: .66, lantern: .66, raincloud: .64, watchtower: 1.02, stronghold: 1.12, citadel: 1.12 };
 const COL = { fire: ['#ff8a1e', '#ffe14d', '#ff4a2a'], ice: ['#7df3ff', '#ffffff', '#3f9fe0'], green: ['#8dff6a', '#4bb04c', '#d9ff9a'], violet: ['#b06bff', '#7a3fe0', '#e4c8ff'], gold: ['#ffe14d', '#fff6d8', '#f4b936'], dust: ['#b9a8d8', '#8d7cb8', '#e0d4f5'], red: ['#ff3d5a', '#8d2340', '#ff9aa8'], dark: ['#221540', '#3d2391', '#6a3fd1'], hay: ['#e9c65a', '#c08a3a', '#fff0b0'] };
 
 // storms: the colour on the ground, the scar they leave, and what falls out of the cloud
@@ -60,7 +60,7 @@ export class Stage {
   async $scar(e) { (this.T(e.i).scars ||= []).push(e.k); this.scars(.5); }
   async $dead(e) { const t = this.T(e.i); t.dead = 1; t.land = null; sfx('rumble'); this.scars(.7); this.puffs(this.w.pos(e.i, .2), COL.dark, 14, { v: 2.4, s: .34, up: 2 }); this.num(this.w.pos(e.i, 1.4), 'Dead land', 'red'); this.ui.spaces(); await wait(this.w, .7); }
   addDef(i, d) { const s = this.w.spots[i]; let m; if (d.id === 'ward') { m = new THREE.Mesh(this.bubGeo, this.bubMat); m.base = 1.12; m.scale.setScalar(m.base); m.bubble = true; } else { m = make(DEFMODEL[d.id] || 'wall', (DEFSIZE[d.id] || .68) * .68); this.w.live.add(m); } m.d = d; s.g.add(m); s.defs.set(d.u, m); return m; }
-  arrange(i) { let n = 0; for (const m of this.w.spots[i].defs.values()) { if (m.bubble) { m.position.set(0, .35, 0); continue; } const [x, z, a] = this.w.defSlot(n++); m.position.set(x, 0, z); m.rotation.y = Math.PI / 2 - a; } }
+  arrange(i) { let n = 0; for (const m of this.w.spots[i].defs.values()) { if (CARDS[m.d?.id]?.grab && !this.w.spots[i].land) { m.position.set(.05, 0, -.3); m.rotation.y = .12; continue; } if (m.bubble) { m.position.set(0, .35, 0); continue; } const [x, z, a] = this.w.defSlot(n++); m.position.set(x, 0, z); m.rotation.y = Math.PI / 2 - a; } }
   undef(i, u) { const s = this.w.spots[i], m = s.defs.get(u); if (!m) return; s.g.remove(m); this.w.live.delete(m); s.defs.delete(u); }
   defPos(i, u) { const m = this.w.spots[i].defs.get(u); return m ? m.getWorldPosition(V()) : this.w.pos(i, .4); }
 
@@ -100,7 +100,12 @@ export class Stage {
   // ---------------------------------------------------------------- the map changes hands
   async $claim(e) {
     const t = this.T(e.i), w = this.w, from = w.owner[e.i], o = w.pos(e.i, .1), col = e.p < 0 ? '#8a87a6' : HEROES[this.view.players[e.p].hero].col; t.o = e.p; if (from >= 0) t.defs = []; w.owner[e.i] = e.p; w.tween(.45, k => w.flag(e.i, k), ease.back); sfx(e.how === 'fight' ? 'build' : 'claim'); this.ring(o, col, 1.7, .5); if (e.how === 'settle') { this.puffs(o, COL.dust, 6, { v: 1.6, s: .2 }); this.burst(o, [col, '#ffffff'], 12, { v: 2, up: 3 }); } else this.burst(o, [col], 8, { v: 2.2, up: 2 });
-    const p = w.tween(.4, k => w.tint(e.i, e.p, k, from), ease.out); this.ui.badge(e.i); this.ui.spaces(); if (e.how !== 'army' && e.how !== 'walk') await p;
+    const p = w.tween(.4, k => w.tint(e.i, e.p, k, from), ease.out); this.ui.badge(e.i); this.ui.spaces(); if (e.how === 'fort') await wait(w, .09); else if (e.how !== 'army' && e.how !== 'walk' && e.how !== 'troops') await p;
+  }
+  /** Three small soldiers run out of the capital and plant a flag. */
+  async $troops(e) {
+    const v = this.view, w = this.w; v.players[e.p].mana = e.mana; if (e.p === v.me) this.ui.setMana(e.mana); const a = w.pos(e.from, .1), b = w.pos(e.i, .05); sfx('step');
+    await Promise.all([0, 1, 2].map(async n => { await wait(w, n * .07); const m = this.prop('guard', .3, a.clone()), side = V((n - 1) * .3, 0, n === 1 ? .15 : -.1); m.lookAt(b.x, m.position.y, b.z); await w.tween(.55, k => { m.position.lerpVectors(a, b, k).add(side); m.position.y = Math.max(m.position.y, w.soilAt(m.position.x, m.position.z)) + Math.abs(Math.sin(k * 14)) * .16; }, ease.lin); this.puffs(m.position.clone(), COL.dust, 3, { s: .14 }); m.done(); }));
   }
   async $spawn(e) {
     if (this.duel?.temp) { this.drop(this.duel.a.u); this.duel = null; } if (e.from !== undefined) { this.T(e.from).unit = null; this.drop(e.unit.u); this.ui.badge(e.from); } const t = this.T(e.i); if (e.how !== 'join') t.unit = e.unit; const a = this.army(e.unit, e.i, t.o); sfx('march'); const o = this.w.pos(e.i, .05); a.busy = true; this.puffs(o, COL.dark, 9, { v: 1.7, s: .24 }); this.ring(o, HEROES[this.view.players[t.o].hero].col, 1.6); a.g.position.copy(this.stand(e.i)); await Promise.all(a.list.map((u, i) => this.w.tween(.32 + i * .07, k => { u.scale.setScalar(u.base * Math.max(.01, k)); u.position.y = -.9 * (1 - k); }, ease.back))); if (e.unit.id === 'duck') { this.w.shake(1.3); sfx('boom'); this.ring(o, '#ffe14d', 4.2, .7); } if (e.how === 'raise') { sfx('ult'); this.burst(o, COL.violet, 34, { v: 3, up: 6 }); this.num(this.w.pos(e.i, 1.2), 'They rise', 'blue'); } if (e.unit.id === 'dragon' || e.unit.id === 'dread') { this.w.shake(.5); sfx('hit'); } a.busy = false; this.ui.badge(e.i); await wait(this.w, .12);

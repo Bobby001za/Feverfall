@@ -1,6 +1,6 @@
 // A sleepy but decent opponent. It only looks at things a human in its seat could see.
 import { CARDS, HEROES, RULES as R } from './data.js';
-import { cost, targets, redreamCost, ways, guard, siege, power, near, map, space, whyNot } from './engine.js';
+import { cost, targets, redreamCost, ways, guard, siege, power, near, map, space, whyNot, troops, around } from './engine.js';
 const LV = { door: 5, well: 3.5, farm: 3, camp: 2.4 }, val = t => t.dead ? .15 : 2.2 + (LV[t.land] || 0);
 
 /** How far each space is from something worth taking. */
@@ -27,7 +27,8 @@ function moveScore(g, pi, from, to, D) {
 }
 export function score(g, pi, card, t, skill = 1, D = pull(g, pi)) {
   const p = g.players[pi], c = CARDS[card.id], k = cost(g, p, card), z = t && t.i !== undefined ? g.tiles[t.i] : null; let s = 0;
-  if (c.def || c.boost) {
+  if (c.grab) { const L = around(g, z).filter(q => q !== z).slice(0, c.grab), S = siege(g, z.i); s = (z.o === pi ? 0 : val(z)) + L.reduce((n, q) => n + val(q), 0) * .95 + c.def.wall * .35 + (z.land ? 1 : 0) + (S.need && c.def.wall >= S.need ? risk(g, pi, z.i, S) * .8 : 0) - (L.length < 2 ? 3 : 0); }
+  else if (c.def || c.boost) {
     const S = siege(g, z.i), w = c.def ? (S.need ? Math.max(c.def.wall, S.need - siege(g, z.i, c.def).need) : c.def.wall) : z.unit ? c.boost : 0; if (S.need && w) { const can = reach(g, pi, z.i), R0 = risk(g, pi, z.i, S), sure = can >= S.need, part = !sure && z.castle === pi && S.need - can < R.gash; if (sure || part) s = (sure ? 1 : .5) * R0 * Math.min(1, w / S.need) + (w >= S.need ? 1 : 0) - Math.max(0, w - S.need) * .15; else s = -2; }
     else if (c.boost) s = z.castle === pi ? Math.min(R.king - p.king, c.heal) * .9 : 1.4 - D[z.i] * .4; else s = (c.def.grow ? 2.4 : .4) + val(z) * .15 - (D[z.i] > 1 ? 2 : 0) - z.defs.length * 1.2;
   } else if (c.t === 'army') { const n = c.army.str + (p.hero === 'hollow' ? 1 : 0); if (z.o >= 0 && z.o !== pi) s = strike(g, pi, z, n, 1, c.army.siege, follow(g, pi, card), c.k); else { const S = siege(g, z.i); s = n * .55 + (z.o < 0 ? val(z) + near(g, z.i).filter(i => g.tiles[i].o !== pi).length * .2 : 1.2 - D[z.i] * 1.2 - (z.unit ? 1 : 0)) + (S.need ? (n >= S.need ? risk(g, pi, z.i, S) : -n) : 0) + (c.army.rush ? .8 : 0); } }
@@ -45,5 +46,6 @@ export function botAct(g, pi, skill = 1, save = .3) {
   const D = pull(g, pi); let best = null, bs = save + Math.max(0, R.lock - p.lock) * .25; const go = (s, a) => { if (s > bs) { bs = s; best = a; } };
   for (const z of g.tiles) if (z.o === pi && z.unit) for (const [to, way] of ways(g, pi, z.i)) go(moveScore(g, pi, z.i, to, D) + (z.unit.fly ? 0 : way.slice(0, -1).reduce((n, i) => n + (g.tiles[i].o < 0 ? val(g.tiles[i]) : 0), 0)) + Math.random() / skill, { t: 'move', from: z.i, to });
   for (const card of p.hand) { if (cost(g, p, card) > p.mana) continue; if (CARDS[card.id].target === 'none') go(score(g, pi, card, null, skill, D), { t: 'play', u: card.u }); else for (const t of targets(g, pi, card)) go(score(g, pi, card, t, skill, D), { t: 'play', u: card.u, tg: t }); }
+  for (const i of troops(g, pi)) { const z = g.tiles[i]; go(val(z) * .8 + near(g, i).filter(k => g.tiles[k].o !== pi).length * .15 - .5, { t: 'troops', to: i }); }
   if (best) return best; if (!g.easy && p.mana >= redreamCost(p) + 2 && p.hand.length < 7) return { t: 'redream' }; return { t: 'end' };
 }

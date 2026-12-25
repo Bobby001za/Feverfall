@@ -1,8 +1,8 @@
 // Every card, hero, quest and fever event in the game. Change numbers here and the whole game follows.
-export const RULES = { king: 14, lock: 5, floor: 1, crack: 1, gash: 6, bank: 10, hand: 6, handMax: 10, draw: 4, redream: 2, feverMax: 12, dawn: 12, turnSeconds: 120, defs: 4, move: 2, hill: 2, most: 20, door: 3 };
+export const RULES = { king: 14, lock: 5, floor: 1, crack: 1, gash: 6, bank: 10, hand: 6, handMax: 10, draw: 4, redream: 2, feverMax: 12, dawn: 12, turnSeconds: 120, defs: 4, move: 2, hill: 2, most: 20, door: 3, troops: 2, march: 2 }; // troops = mana for each space the capital troops take, march = how many steps from the capital they go
 
 // The simple game: fewer cards, a smaller hand, and no fever, quests or strange events.
-export const EASY = { hand: 4, handMax: 7, cards: 'wall guard golem sprites rebuild kitetree harpoon lantern frog raincloud banana mousetrap cat bats goblins skeletons mimic moles dread treant duck dragon firebolt planes lightning balloon ghoststrike skysword train meteor quake parade moonfall'.split(' ') };
+export const EASY = { hand: 4, handMax: 7, cards: 'watchtower stronghold citadel wall guard golem sprites rebuild kitetree harpoon lantern frog raincloud banana mousetrap cat bats goblins skeletons mimic moles dread treant duck dragon firebolt planes lightning balloon ghoststrike skysword train meteor quake parade moonfall'.split(' ') };
 
 // Special spaces on the board. Whoever holds one gets the perk every turn.
 export const LANDS = {
@@ -17,7 +17,7 @@ export const BOARDS = { 2: { n: 5, head: [0, 1] }, 3: { n: 6, head: [2, 0, 3] },
 // Every attack is one of five kinds. A counter card blocks double against its own kind.
 export const KINDS = { sky: { n: 'Sky', icon: 'sky' }, ghost: { n: 'Ghost', icon: 'ghost' }, fire: { n: 'Fire', icon: 'flame' }, ground: { n: 'Ground', icon: 'ground' }, magic: { n: 'Magic', icon: 'star' } };
 // One number decides every fight: mana. An attack is worth the mana printed on its card, and a defence must be worth the same or more to stop it.
-// target: own = a space you hold, deploy = your own or a free space, or an attack on any enemy space, free = a free space next to yours,
+// target: own = a space you hold, fort = a space you hold or a free one next to it (grab = how many free spaces around it are taken too), deploy = your own or a free space, or an attack on any enemy space, free = a free space next to yours,
 //         mend = one of your armies or your king, foe = any enemy space, storm = any enemy space, army = an enemy army, player, none
 // def (only counts when the defence held): grow = whole again every round, keep = nothing wears down, back = strikes the attacker's nearest army, chill = freezes it, jar = mana for the capital
 //      vs = blocks double against that kind of attack
@@ -38,6 +38,11 @@ export const CARDS = {
   scarecrow: { n: 'Pumpkin Pete', t: 'defend', c: 1, target: 'own', def: { wall: 1, fever: 2 }, x: 'Blocks 1. If your defence holds, gain 2 fever.', f: 'His smile was carved by someone in a hurry.', q: 2 },
   sprites:   { n: 'Mending Sprites', t: 'defend', c: 2, target: 'mend', heal: 4, boost: 2, x: 'Give one army +2, or heal your king by 4.', f: 'They fix things by humming at them.', q: 2 },
   rebuild:   { n: 'Squatters', t: 'defend', c: 3, target: 'free', settle: 3, x: 'Claim a free space next to yours, and 2 more beside it.', f: 'They brought a tent, a goat and a very firm attitude.', q: 2 },
+
+  // ---- strongholds: they stand on a space of yours or on free land beside it, and take free land around them at once
+  watchtower: { n: 'Nosy Watchtower', t: 'defend', c: 5, target: 'fort', def: { wall: 3, grow: 1 }, grab: 3, x: 'Stronghold. Takes up to 3 free spaces around it. Blocks 3, whole again every round.', f: 'It saw what you did. It told everyone.', q: 2 },
+  stronghold: { n: 'Stubborn Stronghold', t: 'defend', c: 8, target: 'fort', def: { wall: 5, grow: 1 }, grab: 6, x: 'Stronghold. Takes all free land around it. Blocks 5, whole again every round.', f: 'Asked to move once. Still thinking about it.', q: 2 },
+  citadel:    { n: 'Citadel of Teeth', t: 'defend', c: 11, target: 'fort', def: { wall: 8, grow: 1 }, grab: 6, x: 'Stronghold. Takes all free land around it. Blocks 8, whole again every round.', f: 'Brushes twice a day. Flosses with knights.', q: 1 },
 
   // ---- counters: defend cards that block double against one kind of attack
   kitetree: { n: 'Kite-Eating Tree', t: 'defend', c: 2, target: 'own', def: { wall: 2, vs: 'sky' }, x: 'Blocks 2, or 4 against Sky.', f: 'It has eaten nine kites and one uncle.', q: 2 },

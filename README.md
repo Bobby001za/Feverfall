@@ -12,7 +12,7 @@ Everyone shares one big dream: a land of hills, forests, rivers and mountains th
 
 1. **Roll** two 20-sided dice. The total is all the mana you can spend this turn.
 2. **Answer** what is coming for you: defend it, move away, strike back or ignore it.
-3. **Play and move.** Play as many cards as the roll pays for. Drag a card onto the map to play it: free land beside yours is taken at once, and an attack can go on any enemy space. Armies walk 2 spaces, and free land they cross becomes yours.
+3. **Play and move.** Play as many cards as the roll pays for. Drag a card onto the map to play it: free land beside yours is taken at once, and an attack can go on any enemy space. Spare mana can send troops out of your capital: 2 mana takes one free space within 2 steps of it. Strongholds stand beside your land and take the free land around them. Armies walk 2 spaces, and free land they cross becomes yours.
 4. **End your turn.** Attacks on you land now. Mana you did not spend goes to your capital.
 
 **Attacks wait in a queue** until their victim has had a turn. An attack is worth the mana on its card, and a defence must be worth the same or more to stop it. Defences on a space add up, and so do attacks.
@@ -25,7 +25,7 @@ Everyone shares one big dream: a land of hills, forests, rivers and mountains th
 
 At the end of every round everyone draws 4 cards.
 
-The **simple** game, which is the default, has 33 cards and a small hand. The **full** game has all 63 cards, fever powers, quests, and strange dream events from round 3. There are 4 heroes, each with a power of their own.
+The **simple** game, which is the default, has 36 cards and a small hand. The **full** game has all 66 cards, fever powers, quests, and strange dream events from round 3. There are 4 heroes, each with a power of their own.
 
 ## Ways to play
 

@@ -68,7 +68,7 @@ function heal(g, p, n) { const v = Math.min(R.king, p.king + n) - p.king; if (v 
 // ------------------------------------------------------------------ taking and losing spaces
 function claim(g, p, t, how) { const was = t.o; if (was === p.i) return; t.o = p.i; if (t.dead) { t.burn = null; t.defs = []; say(g, { t: 'claim', p: p.i, i: t.i, was, how: 'dead' }); return; } t.burn = null; if (was >= 0) { t.defs = []; p.stats.taken++; quest(g, p, 'take'); fever(g, g.players[was], 1); } else quest(g, p, 'claim'); say(g, { t: 'claim', p: p.i, i: t.i, was, how }); }
 /** Dead land: nobody can own it ever again. Armies may still stand on it and cards may still be played there; it is held only while something is on it. */
-function die(g, t) { if (t.dead || t.castle >= 0 || t.land === 'door') return; t.dead = 1; t.land = null; t.burn = null; say(g, { t: 'dead', i: t.i }); fade(g); }
+function die(g, t) { if (t.dead || t.castle >= 0 || t.land === 'door') return; t.dead = 1; if (t.land) t.had = t.land; t.land = null; t.burn = null; say(g, { t: 'dead', i: t.i }); fade(g); }
 function fade(g) { for (const t of g.tiles) if (t.dead && t.o >= 0 && !t.unit && !t.defs.length) { const was = t.o; t.o = -1; t.burn = null; say(g, { t: 'claim', p: -1, i: t.i, was, how: 'dead' }); } }
 /** Marks the land keeps until the game ends. '~' means it was beside the spot. */
 function scar(t, k) { (t.scars ||= []).includes(k) || t.scars.push(k); return [t.i, k]; }
@@ -78,7 +78,7 @@ function king(g, by, p, n) {
   if (by && !by.alive) by = null; // a storm or a fire can outlive the player who sent it
   // no king falls in one blow, whatever the dice say: he can lose only so much in one turn
   n = Math.min(n, p.king, R.gash - (p.hurt || 0)); if (n <= 0 || !p.alive) return; p.hurt = (p.hurt || 0) + n; p.king -= n; say(g, { t: 'king', p: p.i, i: p.castle, n, hp: p.king, by: by?.i ?? -1 }); fever(g, p, Math.ceil(n / 2)); if (p.king > 0) return;
-  p.alive = false; g.discard.push(...p.hand); p.hand = []; const mine = g.tiles.filter(t => t.o === p.i); mine.forEach(t => { t.unit = null; t.defs = []; t.burn = null; t.o = by ? by.i : -1; }); g.tiles.forEach(t => { if (t.zone === p.i) t.zone = -1; }); say(g, { t: 'out', p: p.i, by: by?.i ?? -1, tiles: mine.map(t => t.i) }); if (by) by.stats.taken += mine.length;
+  p.alive = false; g.discard.push(...p.hand); p.hand = []; const mine = g.tiles.filter(t => t.o === p.i); mine.forEach(t => { t.unit = null; t.defs = []; t.burn = null; t.o = by ? by.i : -1; }); say(g, { t: 'out', p: p.i, by: by?.i ?? -1, tiles: mine.map(t => t.i) }); if (by) by.stats.taken += mine.length;
   for (const s of g.storms.filter(s => s.to === p.i || s.by === p.i)) { g.storms.splice(g.storms.indexOf(s), 1); say(g, { t: 'calm', u: s.u }); }
   const a = g.players.filter(q => q.alive); if (a.length <= 1) finish(g, a[0]?.i ?? -1, 'king');
 }
@@ -185,6 +185,7 @@ export function whyNot(g, pi, card, tg) {
   if (c.target === 'player') { const q = g.players[tg.p]; return q && q.alive && tg.p !== pi ? '' : 'Pick an enemy'; }
   const t = g.tiles[tg.i]; if (!t) return 'Pick a space'; if (t.peak) return 'Nobody can stand on a mountain'; const mine = t.o === pi, touch = () => near(g, t.i).some(i => g.tiles[i].o === pi);
   if (c.target === 'own') return !mine && !(t.dead && t.o < 0 && touch()) ? 'Pick a space you hold' : t.defs.length >= R.defs ? 'No room for more defences here' : '';
+  if (c.target === 'fort') return t.dead ? 'Dead land. Nobody can build here' : t.castle >= 0 && t.o === t.castle ? 'Not on a capital' : t.o >= 0 && !mine ? 'Not on enemy land' : !mine && !touch() ? 'Build it next to your land' : t.defs.length >= R.defs ? 'No room for more defences here' : '';
   if (t.castle >= 0 && t.o === t.castle && !mine && !touch()) return 'Take a space beside this capital first';
   if (c.target === 'deploy' && t.o >= 0 && !mine) return '';
   if (c.target === 'deploy') return mine ? (t.castle >= 0 ? 'Leave your king some room' : t.unit?.str >= R.most ? 'That army cannot grow any more' : '') : touch() ? '' : 'Pick a space next to yours';
@@ -195,6 +196,14 @@ export function whyNot(g, pi, card, tg) {
 }
 export function targets(g, pi, card) { const c = CARDS[card.id]; if (c.target === 'none') return []; return (c.target === 'player' ? g.players.map(q => ({ p: q.i })) : g.tiles.map(t => ({ i: t.i }))).filter(t => !whyNot(g, pi, card, t)); }
 
+/** Free land around a space, special spaces first. */
+export const around = (g, t) => near(g, t.i).map(z => g.tiles[z]).filter(z => z.o < 0 && !z.dead).sort((a, b) => !!b.land - !!a.land);
+/** Spare mana sends troops out of the capital: they take free land beside yours, a few steps from the walls. '' or the reason they cannot. */
+export function noTroops(g, pi, i) {
+  const p = g.players[pi], t = g.tiles[i]; if (!t) return 'Pick a space'; if (p.mana < R.troops) return 'Not enough mana'; if (t.peak) return 'Nobody can stand on a mountain'; if (t.o === pi) return 'This is already yours'; if (t.o >= 0) return 'Troops only take free land'; if (t.dead) return 'Dead land. Nobody can live here again';
+  return map(g.n).dist(p.castle, i) > R.march ? 'Too far from your capital' : near(g, i).some(k => g.tiles[k].o === pi) ? '' : 'Pick a space next to yours';
+}
+export const troops = (g, pi) => g.tiles.filter(t => !noTroops(g, pi, t.i)).map(t => t.i);
 const exposed = (g, pi, q) => g.tiles.filter(t => t.o === q && t.unit);
 
 const ACT = {
@@ -211,8 +220,8 @@ const ACT = {
     if (g.phase !== 'play') return 'Roll the dice first'; const i = p.hand.findIndex(c => c.u === u); if (i < 0) return 'That card is not in your hand'; const card = p.hand[i], c = CARDS[card.id], no = whyNot(g, p.i, card, tg); if (no) return no; const k = cost(g, p, card), t = tg && g.tiles[tg.i];
     p.hand.splice(i, 1); g.discard.push(card); p.mana -= k; p.played++; p.stats.played++; say(g, { t: 'play', p: p.i, card, tg: c.target === 'none' ? null : tg, mana: p.mana });
     if (c.t === 'defend') {
-      if (c.def) { if (t.o !== p.i) claim(g, p, t, 'dead'); const d = mkDef(g, card.id, c.def); t.defs.push(d); say(g, { t: 'def', i: t.i, d }); } if (c.boost) { if (t.unit) { const n = Math.min(R.most - t.unit.str, c.boost); t.unit.str += n; say(g, { t: 'rally', i: t.i, u: t.unit.u, n, str: t.unit.str, sprites: 1 }); } else heal(g, p, c.heal); }
-      if (c.settle) { claim(g, p, t, 'settle'); near(g, t.i).map(z => g.tiles[z]).filter(z => z.o < 0 && !z.dead).sort((a, b) => !!b.land - !!a.land).slice(0, c.settle - 1).forEach(z => claim(g, p, z, 'settle')); } quest(g, p, 'build');
+      if (c.def) { if (t.o !== p.i) claim(g, p, t, c.grab ? 'fort' : 'dead'); const d = mkDef(g, card.id, c.def); t.defs.push(d); say(g, { t: 'def', i: t.i, d }); } if (c.grab) around(g, t).slice(0, c.grab).forEach(z => claim(g, p, z, 'fort')); if (c.boost) { if (t.unit) { const n = Math.min(R.most - t.unit.str, c.boost); t.unit.str += n; say(g, { t: 'rally', i: t.i, u: t.unit.u, n, str: t.unit.str, sprites: 1 }); } else heal(g, p, c.heal); }
+      if (c.settle) { claim(g, p, t, 'settle'); around(g, t).slice(0, c.settle - 1).forEach(z => claim(g, p, z, 'settle')); } quest(g, p, 'build');
     }
     if (c.t === 'army' && t.o >= 0 && t.o !== p.i) { queue(g, p, t, { u: card.u, id: card.id, kind: 'card', pow: strOf(g, p, c.army) }); quest(g, p, 'march'); }
     else if (c.t === 'army') { land(g, p, t, unit(g, card.id, c.army, strOf(g, p, c.army))); quest(g, p, 'march'); }
@@ -225,6 +234,7 @@ const ACT = {
     }
     if (g.phase !== 'over') quest(g, p, 'flurry', p.played, true); return '';
   },
+  troops(g, p, { to }) { if (g.phase !== 'play') return 'Roll the dice first'; const no = noTroops(g, p.i, to); if (no) return no; p.mana -= R.troops; say(g, { t: 'troops', p: p.i, from: p.castle, i: to, mana: p.mana }); claim(g, p, g.tiles[to], 'troops'); return ''; },
   redream(g, p) { if (g.easy) return 'Not in a simple game'; if (g.phase !== 'play') return 'Roll the dice first'; const k = redreamCost(p); if (p.mana < k) return 'Not enough mana'; if (p.hand.length >= handMax(g)) return 'Your hand is full'; p.mana -= k; say(g, { t: 'mana', p: p.i, v: p.mana }); draw(g, p, 1, 'redream'); return ''; },
   ult(g, p, { tg }) {
     if (g.phase !== 'play') return 'Roll the dice first'; if (p.fever < R.feverMax) return 'Your fever is not high enough yet'; const h = HEROES[p.hero]; if (h.ultTarget === 'player' && (!tg || tg.p === p.i || !g.players[tg.p]?.alive)) return 'Pick an enemy'; p.fever = 0; say(g, { t: 'ult', p: p.i, hero: p.hero, tg: tg || null });
