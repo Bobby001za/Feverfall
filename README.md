@@ -17,13 +17,15 @@ Everyone shares one big dream: a land of hills, forests, rivers and mountains th
 
 **Attacks wait in a queue** until their victim has had a turn. An attack is worth the mana on its card, and a defence must be worth the same or more to stop it. Defences on a space add up, and so do attacks.
 
-**Capitals** have walls of 5. Every turn an attack reaches them they crack by 1, and every 10 unspent mana mends or raises them by 1. What gets past the walls hurts the king, by 5 a turn at most, and whoever beats a king takes everything they held. If nobody has won when dawn comes after round 12, whoever holds the most land wakes up.
+**Counters.** Every attack is one of five kinds: sky, ghost, fire, ground or magic. Each kind has two defend cards that block double against it, such as Harpoon Harry against balloons or the Ghost Vacuum against ghosts.
+
+**Capitals** have walls of 5. Every turn an attack reaches them they crack by 1, and every 10 unspent mana mends or raises them by 1. What gets past the walls hurts the king, by 6 a turn at most, and whoever beats a king takes everything they held. If nobody has won when dawn comes after round 12, whoever holds the most land wakes up.
 
 **Storms** cost 11 to 18 and hit the land around the spot too. The ground stays broken until the game ends, and the worst storms leave **dead land**: nobody can own it again, but armies can still fight on it.
 
 At the end of every round everyone draws 4 cards.
 
-There are 42 cards, 4 heroes with their own powers, quests, and strange dream events from round 3.
+There are 63 cards, 4 heroes with their own powers, quests, and strange dream events from round 3.
 
 ## Ways to play
 

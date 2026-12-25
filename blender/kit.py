@@ -9,7 +9,7 @@ PAL = dict(
     purple='6a3fd1', purpled='3d2391', violet='9a74ff', violetl='c9b0ff', night='221540', nightl='3b2a6b', bone='f6eed6', boned='cdbf9f',
     gold='f4b936', goldd='b97a1f', red='d8394c', redd='8d2340', orange='ff8a2b', leafo='e2702c', leafr='b8402f', pink='ff8fc0',
     bark='7a5138', barkd='4b3030', dead='3c2a4a', skin='f3c79c', skinp='c78be0', white='fbf7ff', steel='b8c1dc', steeld='7480a8', blue='3f6fe0', blued='27439c',
-    cream='ffe9b0', green='7fe05a', greend='3f9d3a', hay='e9c65a', brick='b5493f', paper='f5e3b8', water='3a7bd6', black='1c1430',
+    cream='ffe9b0', green='7fe05a', greend='3f9d3a', hay='e9c65a', brick='b5493f', paper='f5e3b8', water='3a7bd6', black='1c1430', ghost='8f8cc0', snow='8ea6cf',
     g_flame='ff8a1e', g_yellow='ffe14d', g_cyan='7df3ff', g_violet='b06bff', g_green='8dff6a', g_white='fff6d8', g_red='ff3d5a', g_window='ffb648')
 
 

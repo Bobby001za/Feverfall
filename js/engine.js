@@ -36,7 +36,7 @@ export function newGame(seats, seed = (Math.random() * 2 ** 31) | 0, { n = BOARD
   seats.forEach((s, i) => {
     const p = { i, name: s.name, hero: s.hero, bot: !!s.bot, alive: true, castle: L.seats[i], king: R.king, lock: R.lock, bank: 0, rolled: 0, hand: [], mana: 0, dice: null, fever: 0, level: 1, quest: null, played: 0, stuck: 0, stats: { taken: 0, killed: 0, stopped: 0, played: 0 } };
     const c = g.tiles[p.castle]; c.castle = i; for (const k of [p.castle, ...M.nb[p.castle]]) { g.tiles[k].o = g.tiles[k].zone = i; } const front = M.nb[p.castle].reduce((a, b) => Math.hypot(...hex(M.at[a])) < Math.hypot(...hex(M.at[b])) ? a : b);
-    g.players.push(p); g.tiles[front].unit = unit(g, 'watch', CARDS.watch.army, 4 + B.head[i]); for (let n = 0; n < R.hand + (i ? 1 : 0); n++) p.hand.push(pull(g)); newQuest(g, p);
+    g.players.push(p); g.tiles[front].unit = unit(g, 'watch', CARDS.watch.army, 4 + B.head[i]); for (let n = 0; n < R.hand + (i ? 1 : 0); n++) p.hand.push(pull(g, p)); newQuest(g, p);
   });
   say(g, { t: 'turn', p: 0, round: 1 }); return g;
 }
@@ -45,7 +45,8 @@ const hex = ([q, r]) => [q + r / 2, r * .866];
 export function rand(g) { g.rng = (g.rng + 0x6d2b79f5) | 0; let t = Math.imul(g.rng ^ (g.rng >>> 15), 1 | g.rng); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 const pick = (g, a) => a[Math.floor(rand(g) * a.length)];
 function shuffle(g, a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(g) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
-function pull(g) { if (!g.deck.length) { g.deck = g.discard; g.discard = []; shuffle(g, g.deck); } return g.deck.pop(); }
+/** The next card. It skips what is already in this hand or came by lately, so that a hand is never four of the same. */
+function pull(g, p) { if (!g.deck.length) { g.deck = g.discard; g.discard = []; shuffle(g, g.deck); } let k = g.deck.length - 1; if (p) { const old = p.seen ||= []; for (let i = k; i >= 0; i--) if (!p.hand.some(c => c.id === g.deck[i].id) && !old.includes(g.deck[i].id)) { k = i; break; } if (g.deck[k]) { old.push(g.deck[k].id); if (old.length > 10) old.shift(); } } return g.deck.splice(k, 1)[0]; }
 const say = (g, e) => { g.ev.push(clone(e)); return e; };
 const mkDef = (g, id, d) => ({ u: g.uid++, id, ...clone(d) });
 function unit(g, id, a, str) { const { count, model, rush, ...k } = a; return { u: g.uid++, id, ...k, str: Math.min(R.most, str), done: !rush, ice: 0 }; }
@@ -53,7 +54,7 @@ function unit(g, id, a, str) { const { count, model, rush, ...k } = a; return { 
 export function cost(g, p, card) { const c = CARDS[card.id], h = p.hero; let k = c.c; if (h === 'knight' && c.t === 'defend') k--; if (h === 'wizard' && (c.t === 'spell' || c.t === 'storm')) k--; return Math.max(c.c ? 1 : 0, k); }
 export const redreamCost = p => (p.hero === 'scholar' ? R.redream - 1 : R.redream);
 
-function draw(g, p, n, why) { const got = []; while (n-- > 0 && p.hand.length < R.handMax) { const c = pull(g); if (!c) break; p.hand.push(c); got.push(c); } if (got.length) say(g, { t: 'draw', p: p.i, n: got.length, cards: got, why }); }
+function draw(g, p, n, why) { const got = []; while (n-- > 0 && p.hand.length < R.handMax) { const c = pull(g, p); if (!c) break; p.hand.push(c); got.push(c); } if (got.length) say(g, { t: 'draw', p: p.i, n: got.length, cards: got, why }); }
 function newQuest(g, p) { p.quest = { id: pick(g, Object.keys(QUESTS).filter(q => q !== p.quest?.id)), n: 0 }; }
 function quest(g, p, id, n = 1, set = false) {
   if (!p?.alive || p.quest.id !== id) return; const q = QUESTS[id]; p.quest.n = set ? Math.max(p.quest.n, n) : p.quest.n + n;
@@ -81,22 +82,27 @@ function king(g, by, p, n) {
 }
 function finish(g, w, by) { if (g.phase === 'over') return; g.phase = 'over'; g.winner = w; g.by = by; say(g, { t: 'win', p: w, by, space: g.players.map(p => p.alive ? space(g, p.i) : 0) }); }
 // ------------------------------------------------------------------ mana against mana
-const walls = t => t.defs.reduce((n, d) => n + (d.wall || 0), 0);
+const kindOf = id => CARDS[id]?.k;
+/** What one defend card stops of this kind of attack. A counter stops double. */
+export const worth = (d, k) => (d.wall || 0) * (k && d.vs === k ? 2 : 1);
+const walls = (t, k) => t.defs.reduce((n, d) => n + worth(d, k), 0);
+/** Defend cards take n between them: the right counter first, counters for something else last. Returns what is left of n. */
+function spend(defs, n, k, each) { const rank = d => k && d.vs === k ? 0 : d.vs ? 2 : 1; for (const d of [...defs].sort((a, b) => rank(a) - rank(b))) if (d.wall > 0 && n > 0) { const x = k && d.vs === k ? 2 : 1, m = Math.min(d.wall * x, n); d.wall -= Math.ceil(m / x); n -= m; each?.(d, m); } return n; }
 /** What stands against an attack here: every defend card, the army, and what the place itself gives. */
-export const guard = (g, t, siege) => Math.max(0, walls(t) + (t.unit ? t.unit.str : 0) + firm(g, t, siege) - (siege && t.castle >= 0 ? 0 : t.used || 0));
+export const guard = (g, t, siege, k) => Math.max(0, walls(t, k) + (t.unit ? t.unit.str : 0) + firm(g, t, siege) - (siege && t.castle >= 0 ? 0 : t.used || 0));
 /** The part of a defence that is there for free and is whole again every turn: a hill under an army, or the locked defence of a capital. */
 export const firm = (g, t, siege) => t.castle >= 0 && t.o === t.castle ? (siege ? 0 : g.players[t.castle].lock) : t.unit && t.hi ? R.hill : 0;
 const tired = d => !(d.wall > 0) && !d.grow;
 /** A defence that held is used up by as much as it stopped. An army that held always keeps at least 1. `used` is what is spent for this turn only, so that all attacks on one space add up against one total. */
-function wear(g, t, n, siege) {
+function wear(g, t, n, siege, kind) {
   const cap = t.castle >= 0 && t.o === t.castle, free = () => { const k = Math.min(n, Math.max(0, firm(g, t, siege) - (t.used || 0))); if (k > 0) { n -= k; t.used = (t.used || 0) + k; if (cap) t.cracks = (t.cracks || 0) + 1; say(g, { t: 'hill', i: t.i, n: k, lock: cap ? 1 : 0 }); } }; if (!cap) free(); // cards guard a capital first, its own walls last
-  for (const d of [...t.defs]) if (d.wall > 0 && n > 0) { const k = Math.min(d.wall, n); d.wall -= k; n -= k; say(g, { t: 'soak', i: t.i, u: d.u, n: k, left: d.wall }); if (tired(d)) drop(g, t, d); }
+  n = spend(t.defs, n, kind, (d, m) => { say(g, { t: 'soak', i: t.i, u: d.u, n: m, left: d.wall, ...(kind && d.vs === kind ? { vs: 1 } : {}) }); if (tired(d)) drop(g, t, d); });
   if (cap) free();
   if (n > 0 && t.unit) { const k = Math.min(n, t.unit.str - 1); if (k > 0) { t.unit.str -= k; say(g, { t: 'wound', i: t.i, u: t.unit.u, n: k, left: t.unit.str }); } if (n > k) t.used = (t.used || 0) + n - k; }
 }
 /** Something worth n hits this space. Same or more on the space: it holds. Less: everything there is gone. Returns what is left of the hit. */
-function hit(g, by, t, n, siege) {
-  if (n <= 0) return 0; const G = guard(g, t, siege); if (G >= n) { if (!t.defs.some(d => d.keep && d.wall > 0)) wear(g, t, n, siege); return 0; } if (t.castle >= 0 && t.o === t.castle) t.cracks = (t.cracks || 0) + 1; for (const d of [...t.defs]) drop(g, t, d); if (t.unit) { say(g, { t: 'wound', i: t.i, u: t.unit.u, n: t.unit.str, left: 0 }); kill(g, t, by); } return n - G;
+function hit(g, by, t, n, siege, kind) {
+  if (n <= 0) return 0; const G = guard(g, t, siege, kind); if (G >= n) { if (!t.defs.some(d => d.keep && d.wall > 0)) wear(g, t, n, siege, kind); return 0; } if (t.castle >= 0 && t.o === t.castle) t.cracks = (t.cracks || 0) + 1; for (const d of [...t.defs]) drop(g, t, d); if (t.unit) { say(g, { t: 'wound', i: t.i, u: t.unit.u, n: t.unit.str, left: 0 }); kill(g, t, by); } return n - G;
 }
 /** Hurt an army and nothing else: fire, stars, and defences that strike back. */
 function sting(g, by, t, n) { if (!t.unit) return; const k = Math.min(n, t.unit.str); t.unit.str -= k; say(g, { t: 'wound', i: t.i, u: t.unit.u, n: k, left: t.unit.str }); if (t.unit.str <= 0) kill(g, t, by); }
@@ -107,12 +113,13 @@ const closest = (g, pi, i, not = -1) => { const M = map(g.n); return g.tiles.fil
 export function power(g, s) { if (s.kind === 'march') { const u = g.tiles[s.from].unit; return u && u.u === s.unit ? u.str + (g.event === 'bloodmoon' ? 1 : 0) : 0; } return Math.max(1, s.pow + (s.kind === 'card' ? (g.event === 'bloodmoon' ? 1 : 0) : g.event === 'fog' ? -1 : 0)); }
 function queue(g, p, t, s) { const q = { u: s.u, id: s.id, kind: s.kind, i: t.i, by: p.i, to: t.o, pow: s.pow, from: s.from, unit: s.unit }; g.storms.push(q); say(g, { t: 'aim', s: q }); }
 const calm = (g, s) => say(g, { t: 'calm', u: s.u });
-/** Everything aimed at one space, what stands against it, and how much more is needed so that all of it is stopped. */
-export function siege(g, i) {
+/** Everything aimed at one space, what stands against it, and how much more is needed so that all of it is stopped. plus = a defence to try out. */
+export function siege(g, i, plus) {
   const t = g.tiles[i], L = []; for (const s of g.storms) { const S = CARDS[s.id].storm || CARDS[s.id].spell; if (s.i === i) L.push({ s, n: power(g, s) }); else if (S?.wide && t.castle < 0 && s.kind !== 'march' && s.kind !== 'card' && near(g, s.i).includes(i)) L.push({ s, n: S.wide, side: 1 }); } L.sort((a, b) => !!a.side - !!b.side);
-  const order = [...L], W = walls(t) + (t.unit?.str || 0), F = firm(g, t), keep = t.defs.some(d => d.keep && d.wall > 0), bessie = a => !!CARDS[a.s.id].army?.siege; L.sort((a, b) => !!a.side - !!b.side);
-  const holds = extra => { let w = W + extra, f = F; for (const a of order) { const free = bessie(a) ? 0 : f; if (w + free < a.n) return false; if (keep) continue; const k = Math.min(free, a.n); f -= k; w -= a.n - k; } return true; }; let need = 0; while (!holds(need) && need < 99) need++;
-  return { list: L, keep, sum: L.reduce((n, a) => keep ? Math.max(n, a.n) : n + a.n, 0), guard: W + (L.length && L.every(bessie) ? 0 : F), need };
+  const defs = plus ? [...t.defs, plus] : t.defs, cap = t.castle >= 0 && t.o === t.castle, F = firm(g, t), army = t.unit?.str || 0, keep = defs.some(d => d.keep && d.wall > 0), bessie = a => !!CARDS[a.s.id].army?.siege, kinds = [...new Set(L.map(a => kindOf(a.s.id)))];
+  const holds = extra => { const D = [...defs.map(d => ({ ...d })), { wall: extra }]; let u = army, f = F; for (const a of L) { const k = kindOf(a.s.id), free = bessie(a) ? 0 : f; let n = a.n; if (u + free + D.reduce((m, d) => m + worth(d, k), 0) < n) return false; if (keep) continue; const hold = () => { const x = Math.min(free, n); f -= x; n -= x; }; if (!cap) hold(); n = spend(D, n, k); if (cap) hold(); u -= n; } return true; };
+  let need = 0; while (!holds(need) && need < 99) need++; const sum = L.reduce((n, a) => keep ? Math.max(n, a.n) : n + a.n, 0);
+  return { list: L, kinds, keep, sum, guard: need ? Math.max(0, sum - need) : army + defs.reduce((n, d) => n + Math.max(...[...kinds, ''].map(k => worth(d, k))), 0) + (L.length && L.every(bessie) ? 0 : F), need };
 }
 /** An attack lands. */
 function resolve(g, s) {
@@ -120,25 +127,27 @@ function resolve(g, s) {
   if (!p.alive || n <= 0 || (from && (from.o !== p.i || from.unit.ice > 0)) || (t.o === p.i && !troops)) return calm(g, s);
   const mk = v => { const str = Math.min(R.most, v); return from ? { ...from.unit, str, done: true } : { ...unit(g, s.id, C.army, str), done: true }; }, leave = () => { if (from) from.unit = null; };
   if (t.o === p.i) { if (t.castle >= 0) return calm(g, s); const u = mk(n); leave(); say(g, { t: 'strike', ...s, n, home: 1, scars: [] }); say(g, { t: 'spawn', i: t.i, unit: u, how: t.unit ? 'join' : 'card', from: from?.i }); if (t.unit) join(g, t, u); else t.unit = u; return; }
-  const sg = !!C.army?.siege, G = guard(g, t, sg), o = t.o, q = o >= 0 ? g.players[o] : null, held = G >= n, keep = t.defs.map(d => ({ ...d })), ring = S.wide ? near(g, t.i).map(i => g.tiles[i]).filter(z => z.castle < 0) : [], scars = []; if (C.storm || S.dead) scars.push(scar(t, s.id)); if (C.storm) for (const z of ring) scars.push(scar(z, '~' + s.id));
-  say(g, { t: 'strike', ...s, n, guard: G, held, scars }); const left = hit(g, p, t, n, sg);
+  const sg = !!C.army?.siege, kind = C.k, G = guard(g, t, sg, kind), o = t.o, q = o >= 0 ? g.players[o] : null, held = G >= n, keep = t.defs.map(d => ({ ...d })), ring = S.wide ? near(g, t.i).map(i => g.tiles[i]).filter(z => z.castle < 0) : [], scars = []; if (C.storm || S.dead) scars.push(scar(t, s.id)); if (C.storm) for (const z of ring) scars.push(scar(z, '~' + s.id));
+  say(g, { t: 'strike', ...s, n, guard: G, held, scars }); if (C.army?.dig && t.castle >= 0 && o === t.castle && G - walls(t, kind) >= 0 && n > walls(t, kind)) t.dug = 1; const left = hit(g, p, t, n, sg, kind);
   if (held) {
     say(g, { t: 'held', i: t.i, p: o, n, guard: G }); q.stats.stopped++; quest(g, q, 'hold');
     if (troops) { fever(g, p, 1); if (from) { const u = from.unit; from.unit = null; say(g, { t: 'die', i: from.i, u: u.u, at: t.i }); } else say(g, { t: 'lost', u: s.u, i: t.i }); if (C.army.split && !(from && s.small)) { const home = from || g.tiles.filter(z => z.o === p.i && !z.unit && z.castle < 0).sort((a, b) => M.dist(a.i, t.i) - M.dist(b.i, t.i))[0]; if (home && home.o === p.i && !home.unit) { home.unit = { ...unit(g, s.id, C.army, 1), done: true, split: 0, small: 1 }; say(g, { t: 'spawn', i: home.i, unit: home.unit, how: 'crawl' }); } } }
-    for (const d of keep) { if (!(d.wall > 0)) continue; if (d.draw) draw(g, q, d.draw, 'guard'); if (d.heal) heal(g, q, d.heal); if (d.fever) fever(g, q, d.fever); const z = d.back || d.chill ? closest(g, p.i, t.i) : null; if (!z) continue; say(g, { t: 'back', i: t.i, to: z.i, id: d.id }); if (d.chill && !(z.unit.ice > 0)) { z.unit.ice = 1; say(g, { t: 'freeze', u: z.unit.u, i: z.i, str: z.unit.str }); } if (d.back) sting(g, q, z, Math.min(d.back, n)); }
+    for (const d of keep) { if (!(d.wall > 0)) continue; if (d.draw) draw(g, q, d.draw, 'guard'); if (d.heal) heal(g, q, d.heal); if (d.fever) fever(g, q, d.fever); if (d.jar) q.jar = (q.jar || 0) + d.jar; const z = d.back || d.chill ? closest(g, p.i, t.i) : null; if (!z) continue; say(g, { t: 'back', i: t.i, to: z.i, id: d.id }); if (d.chill && !(z.unit.ice > 0)) { z.unit.ice = 1; say(g, { t: 'freeze', u: z.unit.u, i: z.i, str: z.unit.str }); } if (d.back) sting(g, q, z, Math.min(d.back, n)); }
+    if (S.chill && t.unit) freeze(g, t);
   } else {
     if (q && t.castle >= 0 && t.castle === o) { if (from) { say(g, { t: 'spent', u: from.unit.u, i: t.i, from: from.i }); from.unit = null; } king(g, p, q, left); }
-    else if (troops) { const lost = n - left, u = mk(Math.max(1, C.army.tough ? n - Math.floor(lost / 2) : left)); if (from) { from.unit = null; } claim(g, p, t, 'fight'); t.unit = u; say(g, from ? { t: 'arrive', u: u.u, i: t.i, from: from.i, str: u.str } : { t: 'spawn', i: t.i, unit: u, how: 'attack' }); if (C.army.steal && q) steal(g, p, q); }
-    if (g.phase === 'over') return; if (S.drain) heal(g, p, S.drain); if (S.rust) for (const z of near(g, t.i).map(i => g.tiles[i])) if (z.o === o && o >= 0) for (const d of [...z.defs]) drop(g, z, d);
-    if (S.jump && o >= 0) { const z = closest(g, o, t.i, t.i); if (z) { say(g, { t: 'jump', i: t.i, to: z.i }); hit(g, p, z, S.jump); } } if (S.dead) die(g, t); if (S.wash) wash(g, t, p); if (S.burn && t.castle < 0 && t.o !== p.i) { t.burn = { n: S.burn, t: S.turns, o: p.i }; say(g, { t: 'burn', i: t.i, n: S.burn, turns: S.turns, id: s.id }); }
+    else if (troops) { const lost = n - left, u = mk(Math.max(1, C.army.tough ? n - Math.floor(lost / 2) : left)); if (from) { from.unit = null; } claim(g, p, t, 'fight'); t.unit = u; say(g, from ? { t: 'arrive', u: u.u, i: t.i, from: from.i, str: u.str } : { t: 'spawn', i: t.i, unit: u, how: 'attack' }); if (C.army.steal && q) steal(g, p, q); if (C.army.loot) draw(g, p, C.army.loot, 'loot'); if (o >= 0) for (const z of near(g, t.i).map(i => g.tiles[i])) if (z.o === o && z.castle < 0) { if (C.army.scorch) for (const d of [...z.defs]) drop(g, z, d); if (C.army.stomp) hit(g, p, z, C.army.stomp, 0, kind); } }
+    if (g.phase === 'over') return; if (S.drain) heal(g, p, S.drain); if (S.loot) draw(g, p, S.loot, 'loot'); if (S.cheer) fever(g, p, S.cheer); if (S.raise && t.castle < 0 && t.o !== p.i && !t.unit) { claim(g, p, t, 'fight'); t.unit = { ...unit(g, 'choir', CARDS.choir.army, S.raise), done: true }; say(g, { t: 'spawn', i: t.i, unit: t.unit, how: 'raise' }); } if (S.rust) for (const z of near(g, t.i).map(i => g.tiles[i])) if (z.o === o && o >= 0) for (const d of [...z.defs]) drop(g, z, d);
+    if (S.jump && o >= 0) { const z = closest(g, o, t.i, t.i); if (z) { say(g, { t: 'jump', i: t.i, to: z.i, id: s.id }); hit(g, p, z, S.jump, 0, kind); } } if (S.dead) die(g, t); if (S.wash) wash(g, t, p); if (S.burn && t.castle < 0 && t.o !== p.i) { t.burn = { n: S.burn, t: S.turns, o: p.i }; say(g, { t: 'burn', i: t.i, n: S.burn, turns: S.turns, id: s.id }); }
   }
-  for (const z of ring) { hit(g, z.o === p.i ? null : p, z, S.wide); if (S.wash) wash(g, z, p); if (S.chill && z.unit && !(z.unit.ice > 0)) { z.unit.ice = 1; say(g, { t: 'freeze', u: z.unit.u, i: z.i, str: z.unit.str }); } }
+  for (const z of ring) { hit(g, z.o === p.i ? null : p, z, S.wide, 0, kind); if (S.wash) wash(g, z, p); if (S.chill && z.unit) freeze(g, z); }
 }
+function freeze(g, t) { if (t.unit.ice > 0) return; t.unit.ice = 1; say(g, { t: 'freeze', u: t.unit.u, i: t.i, str: t.unit.str }); }
 function wash(g, t, p) { if (t.o >= 0 && t.o !== p.i && !t.unit && !t.defs.length && t.castle < 0) { const was = t.o; t.o = -1; t.burn = null; say(g, { t: 'claim', p: -1, i: t.i, was, how: 'scorch' }); } }
 
 // ------------------------------------------------------------------ armies
 /** What would happen if this army attacked this space and nobody answered. */
-export function forecast(g, u, t) { const n = u.str + (g.event === 'bloodmoon' ? 1 : 0), G = guard(g, t, u.siege); return { win: n > G, n, guard: G, left: Math.max(1, n - G), kill: t.unit?.str || 0, king: t.castle >= 0 && t.o === t.castle ? Math.min(R.gash, Math.max(0, n - G)) : 0 }; }
+export function forecast(g, u, t) { const n = u.str + (g.event === 'bloodmoon' ? 1 : 0), G = guard(g, t, u.siege, kindOf(u.id)); return { win: n > G, n, guard: G, left: Math.max(1, n - G), kill: t.unit?.str || 0, king: t.castle >= 0 && t.o === t.castle ? Math.min(R.gash, Math.max(0, n - G)) : 0 }; }
 /** Where this army can go this turn: each space with the way to get there. */
 export function ways(g, pi, i) {
   const u = g.tiles[i]?.unit, out = new Map(); if (!u || g.tiles[i].o !== pi || u.done || u.ice > 0 || g.players[pi].stuck) return out; const M = map(g.n), way = { [i]: [] }; let edge = [i];
@@ -157,7 +166,7 @@ function beginTurn(g) {
 }
 /** Dice mana you did not spend fills a bar. Every 10 makes the capital 1 stronger, or mends one crack. */
 function bank(g, p) { if (p.mana <= 0) return; const n = p.mana; p.mana = 0; p.bank += n; let up = 0; while (p.bank >= R.bank) { p.bank -= R.bank; p.lock++; up++; } say(g, { t: 'bank', p: p.i, n, bank: p.bank, up, lock: p.lock }); }
-function endTurn(g, p) { for (const t of g.tiles) if (t.o === p.i && t.unit?.ice > 0 && --t.unit.ice === 0) say(g, { t: 'thaw', i: t.i, u: t.unit.u }); p.stuck = 0; bank(g, p); for (const s of g.storms.filter(s => s.to === p.i)) { if (g.phase === 'over') return; resolve(g, s); } for (const t of g.tiles) { if (t.cracks && t.castle === p.i && p.alive) { const n = Math.min(t.cracks, R.crack, p.lock - R.floor); if (n > 0) { p.lock -= n; say(g, { t: 'crack', p: p.i, i: t.i, n, lock: p.lock }); } } delete t.used; delete t.cracks; } p.hurt = 0; nextTurn(g); }
+function endTurn(g, p) { for (const t of g.tiles) if (t.o === p.i && t.unit?.ice > 0 && --t.unit.ice === 0) say(g, { t: 'thaw', i: t.i, u: t.unit.u }); p.stuck = 0; bank(g, p); for (const s of g.storms.filter(s => s.to === p.i)) { if (g.phase === 'over') return; resolve(g, s); } if (p.jar) { p.mana = p.jar; delete p.jar; bank(g, p); } for (const t of g.tiles) { if (t.cracks && t.castle === p.i && p.alive) { const n = Math.min(Math.min(t.cracks, R.crack) + (t.dug || 0), p.lock - R.floor); if (n > 0) { p.lock -= n; say(g, { t: 'crack', p: p.i, i: t.i, n, lock: p.lock }); } } delete t.used; delete t.cracks; delete t.dug; } p.hurt = 0; nextTurn(g); }
 function nextTurn(g) {
   if (g.phase === 'over') return; let n = g.turn; do { n++; if (n >= g.players.length) { n = 0; g.round++; if (g.round > R.dawn) return dawnBreaks(g); for (const q of g.players) if (q.alive) draw(g, q, R.draw + held(g, q.i, 'farm') + (q.hero === 'scholar' ? 1 : 0), 'round'); omen(g); } } while (!g.players[n].alive); g.turn = n; beginTurn(g);
 }
@@ -231,6 +240,6 @@ export function act(g, pi, a) {
 }
 
 /** What one player may see: other hands are hidden, and so are quests and the deck. */
-export function viewFor(g, me) { const v = clone({ ...g, deck: g.deck.length, discard: g.discard.length, ev: undefined, rng: 0, seed: 0 }); v.me = me; v.players.forEach(p => { p.handN = p.hand.length; p.space = space(g, p.i); if (p.i !== me) { p.hand = []; p.quest = null; } }); return v; }
+export function viewFor(g, me) { const v = clone({ ...g, deck: g.deck.length, discard: g.discard.length, ev: undefined, rng: 0, seed: 0 }); v.me = me; v.players.forEach(p => { p.handN = p.hand.length; p.space = space(g, p.i); if (p.i !== me) { p.hand = []; p.quest = null; } delete p.seen; }); return v; }
 export function eventsFor(ev, me) { return ev.map(e => { if (e.t === 'draw' && e.p !== me) return { ...e, cards: null }; if (e.t === 'steal' && e.p !== me && e.from !== me) return { ...e, card: null }; if (e.t === 'quest' && e.p !== me) return { ...e, id: null }; return e; }); }
 export { LANDS };

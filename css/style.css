@@ -110,3 +110,8 @@ h1 { background: linear-gradient(#fff0b0 12%, #f0ae38 42%, #8a4a12 72%, #d88a2c 
 .badge.under { visibility: hidden } #badges.all .badge.under { visibility: visible } #badges.all .omen.theirs { opacity: .35 }
 .omen.theirs.dies { background: #8a6410; border-color: #ffd24a } .omen.theirs.safe { background: #34304d; border-color: #8a87a6 } .omen b { font-size: 21px }
 .pick.storm .tg { grid-auto-rows: max-content } .pick.storm .tg button { min-height: 48px }
+/* the five kinds of attack */
+.ki { display: inline-flex; align-items: center; gap: .25em; font-style: normal; color: #fff; background: var(--kc, #666); border-radius: 1em; border: 2px solid var(--ink) } .k-sky { --kc: #1f86d8 } .k-ghost { --kc: #7d5be0 } .k-fire { --kc: #d9501a } .k-ground { --kc: #8a5a2c } .k-magic { --kc: #c0378f }
+.card .ki { position: absolute; z-index: 1; left: 3%; top: 43%; width: 1.75em; height: 1.75em; font-size: 1.05em; justify-content: center; border-width: calc(var(--w) * .014) } .card .ki.vs { border-radius: .4em; outline: calc(var(--w) * .012) solid #8dff6a } .card.small .ki { top: 56%; font-size: 1.35em }
+.pick h4 .ki { margin-left: .5em; font: 700 13px/1 var(--body, inherit); padding: 3px 8px 3px 6px; vertical-align: middle } .pick.storm .tg button.beats { border-color: #ffd24a } .pick.storm .tg button.beats small { color: #ffe27a }
+.kinds .ki { width: 28px; height: 28px; justify-content: center }

@@ -147,7 +147,7 @@ void main(){ vec2 q=u-.5, w=vec2(sin(u.y*9.+uT*.9)+sin(u.y*23.-uT*1.3)*.4,cos(u.
 
 // ------------------------------------------------------------------ the stage
 // how each strike breaks the ground: d depth, r width, how the trees go, and the colour they turn
-const WRECK = { longwinter: { d: 0, r: 1.2, how: 'ice', tint: '#bfe4ff' }, skycrack: { d: .4, r: 1.05, how: 'char', tint: '#1a1420' }, wildfire: { d: .16, r: 1.25, how: 'char', tint: '#140b0a' }, quake: { d: .8, r: 1.35, how: 'fell', tint: '#8a7768' }, starflood: { d: .24, r: 1.25, how: 'wash', tint: '#6f8fb0' }, moonfall: { d: 1.15, r: 1.75, how: 'fell', tint: '#4a3a66' }, meteor: { d: .7, r: 1.3, how: 'char', tint: '#170d0c' } };
+const WRECK = { longwinter: { d: 0, r: 1.2, how: 'ice', tint: '#bfe4ff' }, skycrack: { d: .4, r: 1.05, how: 'char', tint: '#1a1420' }, wildfire: { d: .16, r: 1.25, how: 'char', tint: '#140b0a' }, quake: { d: .8, r: 1.35, how: 'fell', tint: '#8a7768' }, starflood: { d: .24, r: 1.25, how: 'wash', tint: '#6f8fb0' }, moonfall: { d: 1.15, r: 1.75, how: 'fell', tint: '#4a3a66' }, meteor: { d: .7, r: 1.3, how: 'char', tint: '#170d0c' }, parade: { d: .12, r: 1.2, how: 'char', tint: '#2a1c4a' } };
 export class World {
   constructor(canvas) {
     const lowPref = localStorage.getItem('ff-quality'); this.phone = matchMedia('(pointer:coarse)').matches; this.high = lowPref ? lowPref === 'high' : !this.phone || (navigator.deviceMemory || 4) >= 4;
