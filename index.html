@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Feverfall: a card battle inside a fever dream</title>
+<meta name="description" content="A free 3D board game for 2 to 4 players. Roll for mana, play your cards, topple the other sleepers and be the one who wakes up.">
+<meta name="theme-color" content="#140b22">
+<meta property="og:title" content="Feverfall"><meta property="og:description" content="Four sleepers. One way out. A free online card battle for 2 to 4 players."><meta property="og:type" content="website"><meta property="og:url" content="https://bobby001za.github.io/Feverfall/"><meta property="og:image" content="https://bobby001za.github.io/Feverfall/banner.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/grenze-gotisch-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="stage" aria-label="The game board"></canvas>
+<div id="badges"></div><div id="floats" aria-hidden="true"></div>
+<div id="hud" hidden></div>
+<div id="screen"></div>
+<div id="banner" aria-live="polite"></div><div id="reveal"></div><div id="toast" role="status"></div>
+<div id="modal" hidden></div>
+<noscript>Feverfall needs JavaScript to run.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
