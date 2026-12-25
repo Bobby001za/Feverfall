@@ -5,6 +5,8 @@ const LV = { door: 5, well: 3.5, farm: 3, camp: 2.4 }, val = t => t.dead ? .15 :
 
 /** How far each space is from something worth taking. */
 function pull(g, pi) { const d = g.tiles.map(t => t.o !== pi && !t.peak ? 0 : 99), q = g.tiles.filter(t => !d[t.i]).map(t => t.i); for (let k = 0; k < q.length; k++) for (const b of near(g, q[k])) if (d[b] === 99 && g.tiles[b].o === pi) { d[b] = d[q[k]] + 1; q.push(b); } return d; }
+/** A foothold: land beside an enemy capital that this player cannot reach yet. */
+const GATE = +(globalThis.process?.env.FOOT ?? 4), foot = (g, pi, z) => near(g, z.i).some(i => { const t = g.tiles[i]; return t.castle >= 0 && t.o === t.castle && t.o !== pi && !near(g, i).some(k => g.tiles[k].o === pi); }) ? GATE : 0;
 /** What this player loses if nothing more is done about the attacks on a space. */
 function risk(g, pi, i, S = siege(g, i)) { const t = g.tiles[i], p = g.players[pi]; if (!S.need) return 0; if (t.castle === pi) return Math.min(S.need, R.gash) >= p.king ? 90 : Math.min(S.need, R.gash) * (1.4 + 14 / p.king); return val(t) * 1.5 + (t.unit?.str || 0) * .9; }
 /** How much block this hand could still add there with the mana that is left. */
@@ -16,7 +18,7 @@ const walled = t => t.defs.reduce((n, d) => n + (d.wall || 0), 0);
 function strike(g, pi, z, n, troops, sg, more = 0, kind) {
   const mine = g.storms.filter(s => s.by === pi && s.i === z.i), sent = mine.reduce((a, s) => a + power(g, s), 0), army = mine.some(s => s.kind === 'march' || s.kind === 'card'), G = guard(g, z, sg, kind), was = sent > G, all = sent + n, q = g.players[z.o];
   if (z.castle >= 0 && z.castle === z.o) { const open = Math.max(0, R.gash - Math.max(0, sent - G)), d = Math.min(open, Math.max(0, n - Math.max(0, G - sent))); return d > 0 && q.king <= R.gash && sent + n - G >= q.king ? 60   : d * (1 + 7 / q.king) - (troops ? n * .3 : 0) - .5 + (d <= 0 && q.lock > R.floor && sent + n > walled(z) && mine.length < R.crack ? .9 : 0) + (d <= 0 && more && sent + n + more > G + 3 ? 2.4 : 0); }
-  const prize = (troops || army ? val(z) * 1.7 : .3) + (z.unit?.str || 0) * .8 + z.defs.length * .4; if (all <= G) return all + more > G + 1 ? prize * .5 : -2; return (was ? (troops && !army ? prize * .8 : .7) : prize * .85) + Math.min(6, all - G) * (troops ? .3 : .12) - (troops && army ? 2 : 0);
+  const prize = (troops || army ? val(z) * 1.7 + foot(g, pi, z) : .3) + (z.unit?.str || 0) * .8 + z.defs.length * .4; if (all <= G) return all + more > G + 1 ? prize * .5 : -2; return (was ? (troops && !army ? prize * .8 : .7) : prize * .85) + Math.min(6, all - G) * (troops ? .3 : .12) - (troops && army ? 2 : 0);
 }
 function moveScore(g, pi, from, to, D) {
   const a = g.tiles[from], b = g.tiles[to], u = a.unit, SA = siege(g, from), n = u.str; let s = 0; if (SA.list.length) { const stay = SA.need <= 0; s += stay ? -n * .5 - val(a) : n * .8; }
@@ -43,5 +45,5 @@ export function botAct(g, pi, skill = 1, save = .3) {
   const D = pull(g, pi); let best = null, bs = save + Math.max(0, R.lock - p.lock) * .25; const go = (s, a) => { if (s > bs) { bs = s; best = a; } };
   for (const z of g.tiles) if (z.o === pi && z.unit) for (const [to, way] of ways(g, pi, z.i)) go(moveScore(g, pi, z.i, to, D) + (z.unit.fly ? 0 : way.slice(0, -1).reduce((n, i) => n + (g.tiles[i].o < 0 ? val(g.tiles[i]) : 0), 0)) + Math.random() / skill, { t: 'move', from: z.i, to });
   for (const card of p.hand) { if (cost(g, p, card) > p.mana) continue; if (CARDS[card.id].target === 'none') go(score(g, pi, card, null, skill, D), { t: 'play', u: card.u }); else for (const t of targets(g, pi, card)) go(score(g, pi, card, t, skill, D), { t: 'play', u: card.u, tg: t }); }
-  if (best) return best; if (p.mana >= redreamCost(p) + 2 && p.hand.length < 7) return { t: 'redream' }; return { t: 'end' };
+  if (best) return best; if (!g.easy && p.mana >= redreamCost(p) + 2 && p.hand.length < 7) return { t: 'redream' }; return { t: 'end' };
 }

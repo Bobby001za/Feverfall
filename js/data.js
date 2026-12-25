@@ -1,5 +1,8 @@
 // Every card, hero, quest and fever event in the game. Change numbers here and the whole game follows.
-export const RULES = { king: 12, lock: 5, floor: 1, crack: 1, gash: 6, bank: 10, hand: 6, handMax: 10, draw: 4, redream: 2, feverMax: 12, dawn: 12, turnSeconds: 120, defs: 4, move: 2, hill: 2, most: 20, door: 3 };
+export const RULES = { king: 14, lock: 5, floor: 1, crack: 1, gash: 6, bank: 10, hand: 6, handMax: 10, draw: 4, redream: 2, feverMax: 12, dawn: 12, turnSeconds: 120, defs: 4, move: 2, hill: 2, most: 20, door: 3 };
+
+// The simple game: fewer cards, a smaller hand, and no fever, quests or strange events.
+export const EASY = { hand: 4, handMax: 7, cards: 'wall guard golem sprites rebuild kitetree harpoon lantern frog raincloud banana mousetrap cat bats goblins skeletons mimic moles dread treant duck dragon firebolt planes lightning balloon ghoststrike skysword train meteor quake parade moonfall'.split(' ') };
 
 // Special spaces on the board. Whoever holds one gets the perk every turn.
 export const LANDS = {
@@ -14,11 +17,11 @@ export const BOARDS = { 2: { n: 5, head: [0, 1] }, 3: { n: 6, head: [2, 0, 3] },
 // Every attack is one of five kinds. A counter card blocks double against its own kind.
 export const KINDS = { sky: { n: 'Sky', icon: 'sky' }, ghost: { n: 'Ghost', icon: 'ghost' }, fire: { n: 'Fire', icon: 'flame' }, ground: { n: 'Ground', icon: 'ground' }, magic: { n: 'Magic', icon: 'star' } };
 // One number decides every fight: mana. An attack is worth the mana printed on its card, and a defence must be worth the same or more to stop it.
-// target: own = a space you hold, deploy = your own or a free space, or an attack on an enemy space beside yours, free = a free space next to yours,
+// target: own = a space you hold, deploy = your own or a free space, or an attack on any enemy space, free = a free space next to yours,
 //         mend = one of your armies or your king, foe = any enemy space, storm = any enemy space, army = an enemy army, player, none
 // def (only counts when the defence held): grow = whole again every round, keep = nothing wears down, back = strikes the attacker's nearest army, chill = freezes it, jar = mana for the capital
 //      vs = blocks double against that kind of attack
-// army: move = spaces a turn, fly = over mountains, ghost = attacks from 2 spaces away, siege = ignores the locked defence of a capital, tough = loses only half
+// army: move = spaces a turn, fly = over mountains, siege = ignores the locked defence of a capital, tough = loses only half
 //       loot = cards it draws when it takes a space, dig = cracks a capital's walls 1 more, scorch = breaks the defences around a space it takes, stomp = attacks around a space it takes
 // spell and storm: raise = a ghost army of yours stands up where it got through
 export const CARDS = {
@@ -53,7 +56,7 @@ export const CARDS = {
   goblins:   { n: 'Goblin Pickpockets', t: 'army', k: 'ground', c: 3, target: 'deploy', army: { str: 3, steal: 1, model: 'goblin', count: 3 }, x: 'Attack 3. Steals a card when it takes a space.', f: 'Finders keepers. Keepers runners.', q: 2 },
   gloop:     { n: 'Gloop Troop', t: 'army', k: 'ground', c: 3, target: 'deploy', army: { str: 3, split: 1, model: 'gloop', count: 3 }, x: 'Attack 3. If it is stopped, 1 of it crawls home.', f: 'You cannot defeat a feeling.', q: 2 },
   skeletons: { n: 'Skeleton Army', t: 'army', k: 'ghost', c: 4, target: 'deploy', army: { str: 4, model: 'skeleton', count: 5 }, x: 'Attack 4.', f: 'Dead tired. Still on time.', q: 3 },
-  choir:     { n: 'The Hollow Choir', t: 'army', k: 'ghost', c: 5, target: 'deploy', army: { str: 5, ghost: 1, model: 'choir', count: 4 }, x: 'Attack 5. Can be played on enemies 2 spaces away.', f: 'They hum the song you forgot on waking.', q: 2 },
+  choir:     { n: 'The Hollow Choir', t: 'army', k: 'ghost', c: 5, target: 'deploy', army: { str: 5, fly: 1, model: 'choir', count: 4 }, x: 'Attack 5. Floats over mountains.', f: 'They hum the song you forgot on waking.', q: 2 },
   rider:     { n: 'The Black Rider', t: 'army', k: 'ghost', c: 6, target: 'deploy', army: { str: 6, rush: 1, move: 3, model: 'rider', count: 1 }, x: 'Attack 6. Moves 3 spaces, and can move the turn he arrives.', f: 'He was already behind you.', q: 2 },
   catapult:  { n: 'Old Bessie', t: 'army', k: 'ground', c: 6, target: 'deploy', army: { str: 6, siege: 1, model: 'catapult', count: 1 }, x: 'Attack 6. Ignores the walls of a capital.', f: 'She only knows one trick. It is a rock.', q: 2 },
   dread:     { n: 'Dread Knights', t: 'army', k: 'ghost', c: 7, target: 'deploy', army: { str: 7, model: 'dread', count: 2 }, x: 'Attack 7.', f: 'Their armour is empty. So is their calendar.', q: 2 },

@@ -15,7 +15,7 @@ function odd(g, t) {
 }
 const H = Object.keys(HEROES), N = +process.env.N || 150, k = +process.env.K || 2, S = {}, add = (a, n = 1) => S[a] = (S[a] || 0) + n, w = {}, pl = {}, seat = Array(k).fill(0), lens = [];
 for (let s = 1; s <= N; s++) {
-  const hs = [...H].sort(() => Math.random() - .5).slice(0, k), g = newGame(hs.map(h => ({ name: h, hero: h, bot: 1 })), s * 31 + k); let lead = -1, mid = -1, i = 0;
+  const hs = [...H].sort(() => Math.random() - .5).slice(0, k), g = newGame(hs.map(h => ({ name: h, hero: h, bot: 1 })), s * 31 + k, { easy: !!process.env.EASY }); let lead = -1, mid = -1, i = 0;
   while (g.phase !== 'over') {
     const t = g.turn, a = STYLE && t === s % k ? odd(g, t) : botAct(g, t, SK, SAVE !== undefined && t === s % k ? SAVE : .3), p = g.players[t], hand = p.hand.length; if (a.t === 'end') { add('turns'); add('rolled', p.rolled); add('left', p.mana); add('played', p.played); add('hand', hand); if (!p.played) add('idle'); }
     const r = act(g, t, a); if (!r.ok) throw Error(r.why); if (++i > 6000) throw Error('stuck');

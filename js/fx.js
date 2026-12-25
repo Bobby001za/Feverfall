@@ -43,7 +43,7 @@ export class Stage {
   sync(v) {
     this.view = v; const w = this.w, seen = new Set(); v.tiles.forEach((t, i) => { const s = w.spots[i]; if (w.owner[i] !== t.o) w.setOwner(i, t.o); s.fire = t.burn ? (t.burn.n === 2 && this.spored?.has(i) ? 'spores' : 'fire') : null; const want = new Set(t.defs.map(d => d.u)); for (const u of [...s.defs.keys()]) if (!want.has(u)) this.undef(i, u); t.defs.forEach(d => { if (!s.defs.has(d.u)) this.addDef(i, d); }); this.arrange(i);
       if (t.unit) { seen.add(t.unit.u); const a = this.units.get(t.unit.u) || this.army(t.unit, i, t.o); a.i = i; a.busy = false; this.rest(a); } });
-    const on = new Set((v.storms || []).map(s => s.u)); for (const u of [...this.storms.keys()]) if (!on.has(u)) this.unstorm(u); (v.storms || []).forEach(s => s.kind === 'march' || this.storms.has(s.u) || this.addStorm(s)); this.omens(); this.scars();
+    const on = new Set((v.storms || []).map(s => s.u)); for (const u of [...this.storms.keys()]) if (!on.has(u)) this.unstorm(u); (v.storms || []).forEach(s => s.kind === 'march' || this.storms.has(s.u) || this.addStorm(s)); this.omens(); this.scars(); w.flags();
     for (const u of [...this.units.keys()]) if (!seen.has(u)) this.drop(u); v.players.forEach((p, i) => { w.seats[i].avatar.visible = p.alive; }); w.setWalls(v); w.fever(v.players[v.me].fever / 12); this.ui.badges(v);
   }
   /** An attack waits over its spot, so nobody can miss it: a cloud for a storm, the thing itself for a spell or an army. */
@@ -99,7 +99,7 @@ export class Stage {
 
   // ---------------------------------------------------------------- the map changes hands
   async $claim(e) {
-    const t = this.T(e.i), w = this.w, from = w.owner[e.i], o = w.pos(e.i, .1), col = e.p < 0 ? '#8a87a6' : HEROES[this.view.players[e.p].hero].col; t.o = e.p; if (from >= 0) t.defs = []; w.owner[e.i] = e.p; sfx(e.how === 'fight' ? 'build' : 'claim'); this.ring(o, col, 1.7, .5); if (e.how === 'settle') { this.puffs(o, COL.dust, 6, { v: 1.6, s: .2 }); this.burst(o, [col, '#ffffff'], 12, { v: 2, up: 3 }); } else this.burst(o, [col], 8, { v: 2.2, up: 2 });
+    const t = this.T(e.i), w = this.w, from = w.owner[e.i], o = w.pos(e.i, .1), col = e.p < 0 ? '#8a87a6' : HEROES[this.view.players[e.p].hero].col; t.o = e.p; if (from >= 0) t.defs = []; w.owner[e.i] = e.p; w.tween(.45, k => w.flag(e.i, k), ease.back); sfx(e.how === 'fight' ? 'build' : 'claim'); this.ring(o, col, 1.7, .5); if (e.how === 'settle') { this.puffs(o, COL.dust, 6, { v: 1.6, s: .2 }); this.burst(o, [col, '#ffffff'], 12, { v: 2, up: 3 }); } else this.burst(o, [col], 8, { v: 2.2, up: 2 });
     const p = w.tween(.4, k => w.tint(e.i, e.p, k, from), ease.out); this.ui.badge(e.i); this.ui.spaces(); if (e.how !== 'army' && e.how !== 'walk') await p;
   }
   async $spawn(e) {

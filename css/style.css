@@ -115,3 +115,13 @@ h1 { background: linear-gradient(#fff0b0 12%, #f0ae38 42%, #8a4a12 72%, #d88a2c 
 .card .ki { position: absolute; z-index: 1; left: 3%; top: 43%; width: 1.75em; height: 1.75em; font-size: 1.05em; justify-content: center; border-width: calc(var(--w) * .014) } .card .ki.vs { border-radius: .4em; outline: calc(var(--w) * .012) solid #8dff6a } .card.small .ki { top: 56%; font-size: 1.35em }
 .pick h4 .ki { margin-left: .5em; font: 700 13px/1 var(--body, inherit); padding: 3px 8px 3px 6px; vertical-align: middle } .pick.storm .tg button.beats { border-color: #ffd24a } .pick.storm .tg button.beats small { color: #ffe27a }
 .kinds .ki { width: 28px; height: 28px; justify-content: center }
+/* dragging */
+.hand, .hand .card { touch-action: none } .hand .held { opacity: .25 } .drag .pick, .drag #hint { visibility: hidden } .drag { cursor: grabbing }
+.dragged { position: fixed; left: 0; top: 0; z-index: 30; width: 0; height: 0; pointer-events: none; --dc: #9b94b8 } .dragged.yes { --dc: #8dff6a } .dragged.hit { --dc: #ff5a4a } .dragged.weak { --dc: #ffb13d }
+.dragged .card { --w: 74px; position: absolute; left: -37px; top: 16px; box-shadow: 0 0 0 3px var(--dc), 0 12px 22px #000a; opacity: .94 } .dragged .tip { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; border: 4px solid var(--dc); background: #0008; box-shadow: 0 0 0 2px #05030c }
+.dragged .say2 { position: absolute; left: 0; bottom: 20px; transform: translateX(-50%); white-space: nowrap; padding: 5px 13px 8px; font: 700 19px/1.1 var(--title); color: #0b0718; background: var(--dc); border: 3px solid var(--ink); border-radius: 11px }
+/* the simple game */
+.easy .ult, .easy #redream, .easy .quest, .easy .fv { display: none } .seg.wide button { width: auto; padding: 0 14px } #mode { max-width: 360px; text-align: center }
+.share::before { content: 'Land'; flex: none; padding: 0 9px 0 8px; font: 700 15px/19px var(--title); color: var(--bone) } .pick .card { touch-action: none; cursor: grab } .steps.quick li { font-size: 1.12em; margin-bottom: .45em } details summary { cursor: pointer; margin: 18px 0 6px; padding: 9px 14px 12px; font: 600 21px/1 var(--title); background: var(--dusk); border: 3px solid var(--ink); border-radius: 12px }
+.badge { touch-action: none }
+.info, .me, .foes, .tools { transition: opacity .2s } .drag .info, .drag .tools { opacity: .25 } .drag .me, .drag .foes { opacity: .6 }
